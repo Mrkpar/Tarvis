@@ -1,0 +1,9 @@
+node_modules/
+data/conversation.json
+data/memory.json
+data/tarvisSettings.json
+.env
+.env.*
+!.env.example
+
+*.backup*

@@ -1,0 +1,311 @@
+const {
+  listDirectory,
+  readFile,
+  writeFile,
+  searchFiles,
+} = require("./tools/filesystem");
+const {
+  listDirectory: laptopListDirectory,
+  readFile: laptopReadFile,
+  searchFiles: laptopSearchFiles,
+  editFile: laptopEditFile,
+} = require("./tools/laptopWorker");
+const { runCommand } = require("./tools/terminal");
+
+const fs = require("fs");
+
+const tools = {
+list_directory: {
+description:
+"List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\User on the laptop.",
+execute: async ({ path }) => {
+return listDirectory(path);
+},
+},
+
+read_file: {
+description:
+"Read a text file on the SHADOW PC only. Do NOT use this for files under C:\\Users\\User on the laptop.",
+execute: async ({ path }) => {
+return readFile(path);
+},
+},
+
+laptop_list_directory: {
+description:
+"List files and directories on the LAPTOP only. Use this for paths under C:\\Users\\User. Do NOT use list_directory for laptop paths.",
+execute: async ({ path }) => {
+return laptopListDirectory(path);
+},
+},
+
+laptop_read_file: {
+description:
+"Read a text file on the LAPTOP only. Use this for paths under C:\\Users\\User. Do NOT use read_file for laptop files.",
+execute: async ({ path }) => {
+return laptopReadFile(path);
+},
+},
+
+laptop_search_files: {
+description:
+"Search files recursively on the LAPTOP only. Use this for projects under C:\\Users\\User. Do NOT use search_files for laptop projects.",
+execute: async ({ path, searchTerm }) => {
+return laptopSearchFiles(path, searchTerm);
+},
+},
+
+  laptop_edit_file: {
+    description:
+      "Safely edit an existing text file on the LAPTOP. The oldText must exist exactly once.",
+    execute: async ({ path, oldText, newText }) => {
+      return laptopEditFile(path, oldText, newText);
+    },
+  },
+
+write_file: {
+description:
+"Create or completely replace a text file. Use edit_file for targeted changes to existing files.",
+execute: async ({ path, content }) => {
+return writeFile(path, content);
+},
+},
+
+edit_file: {
+description:
+"Safely edit an existing text file by replacing one exact text block with another. The old text must exist exactly once. Use this for targeted code changes instead of rewriting the whole file.",
+execute: async ({ path, oldText, newText }) => {
+if (!fs.existsSync(path)) {
+throw new Error(`File does not exist: ${path}`);
+}
+
+  const content = fs.readFileSync(path, "utf8");
+
+  const occurrences = content.split(oldText).length - 1;
+
+  if (occurrences === 0) {
+    throw new Error(
+      `The exact oldText was not found in ${path}. No changes were made.`
+    );
+  }
+
+  if (occurrences > 1) {
+    throw new Error(
+      `The exact oldText occurs ${occurrences} times in ${path}. No changes were made because the edit is ambiguous.`
+    );
+  }
+
+  const newContent = content.replace(oldText, newText);
+
+  fs.writeFileSync(path, newContent, "utf8");
+
+  return {
+    success: true,
+    path,
+    message: "File edited successfully.",
+  };
+},
+
+},
+
+search_files: {
+description:
+"Search files recursively on the SHADOW PC only. Do NOT use this for files under C:\\Users\\User on the laptop.",
+execute: async ({ path, searchTerm }) => {
+return searchFiles(path, searchTerm);
+},
+},
+
+run_command: {
+description:
+"Run a PowerShell command and return stdout, stderr and exit code.",
+execute: async ({ command, cwd }) => {
+return runCommand(command, cwd);
+},
+},
+};
+
+function getToolDefinitions() {
+return Object.entries(tools).map(([name, tool]) => ({
+type: "function",
+function: {
+name,
+description: tool.description,
+parameters: {
+type: "object",
+properties: getParameters(name),
+required: getRequired(name),
+},
+},
+}));
+}
+
+function getParameters(name) {
+switch (name) {
+case "list_directory":
+return {
+path: {
+type: "string",
+description: "Directory path.",
+},
+};
+
+case "read_file":
+  return {
+    path: {
+      type: "string",
+      description: "Path to the file.",
+    },
+  };
+
+case "write_file":
+  return {
+    path: {
+      type: "string",
+      description: "Path to the file.",
+    },
+    content: {
+      type: "string",
+      description: "Complete new file contents.",
+    },
+  };
+
+case "edit_file":
+  return {
+    path: {
+      type: "string",
+      description: "Path to the existing file.",
+    },
+    oldText: {
+      type: "string",
+      description:
+        "The exact text block to replace. It must occur exactly once.",
+    },
+    newText: {
+      type: "string",
+      description: "The replacement text.",
+    },
+  };
+
+case "search_files":
+  return {
+    path: {
+      type: "string",
+      description: "Directory to search.",
+    },
+    searchTerm: {
+      type: "string",
+      description: "Text to search for.",
+    },
+  };
+
+case "run_command":
+  return {
+    command: {
+      type: "string",
+      description: "PowerShell command to execute.",
+    },
+    cwd: {
+      type: "string",
+      description: "Working directory.",
+    },
+  };
+
+case "laptop_list_directory":
+  return {
+    path: {
+      type: "string",
+      description: "Directory path on the laptop.",
+    },
+  };
+
+case "laptop_read_file":
+  return {
+    path: {
+      type: "string",
+      description: "File path on the laptop.",
+    },
+  };
+
+case "laptop_search_files":
+  return {
+    path: {
+      type: "string",
+      description: "Directory on the laptop to search.",
+    },
+    searchTerm: {
+      type: "string",
+      description: "Text to search for.",
+    },
+  };
+
+case "laptop_edit_file":
+  return {
+    path: {
+      type: "string",
+      description: "File path on the laptop.",
+    },
+    oldText: {
+      type: "string",
+      description: "Exact text to replace. Must occur exactly once.",
+    },
+    newText: {
+      type: "string",
+      description: "Replacement text.",
+    },
+
+  };
+default:
+  return {};
+}
+}
+
+function getRequired(name) {
+switch (name) {
+case "list_directory":
+case "read_file":
+case "laptop_list_directory":
+case "laptop_read_file":
+return ["path"];
+
+case "laptop_search_files":
+  return ["path", "searchTerm"];
+
+case "write_file":
+  return ["path", "content"];
+
+case "edit_file":
+  return ["path", "oldText", "newText"];
+
+case "search_files":
+  return ["path", "searchTerm"];
+
+case "run_command":
+  return ["command"];
+
+case "laptop_edit_file":
+  return ["path", "oldText", "newText"];
+
+default:
+  return [];
+
+}
+}
+
+async function executeTool(name, args) {
+if (!tools[name]) {
+throw new Error(`Unknown tool: ${name}`);
+}
+
+console.log(`[TOOL] ${name}`, args);
+
+return await tools[name].execute(args);
+}
+
+module.exports = {
+getToolDefinitions,
+executeTool,
+};
+
+
+
