@@ -9,35 +9,121 @@ const ollama = new Ollama();
 const MODEL = "qwen3:8b";
 
 async function runAgent(task, options = {}) {
-  const maxSteps = options.maxSteps || 20;
   const isInvestigation =
     /\b(investigate|trace|find the code|find where|analyze the code|understand the code)\b/i.test(
       task
     );
 
   const isDevelopment =
-    /\b(add|change|modify|edit|update|fix|implement|create|remove|delete|refactor|rewrite)\b/i.test(
+    /\b(add|change|modify|edit|update|fix|implement|create|remove|delete|refactor|rewrite|build|develop)\b/i.test(
       task
     );
 
+  const isSelfDevelopment =
+    /\b(self[- ]development|develop yourself|improve yourself|teach yourself|new capability for yourself|build (?:a )?new capability for yourself|autonomously (?:build|add|implement|develop))\b/i.test(
+      task
+    ) ||
+    (
+      isDevelopment &&
+      /\b(yourself|your own capability|your own capabilities|tarvis)\b/i.test(task) &&
+      /\b(capability|tool|integration|feature)\b/i.test(task)
+    );
+
+  const isKubeInvestigation =
+    isInvestigation &&
+    /\b(kube|kubebt|kubecommands|open_door_async|close_door_async|toggle_door_async|ble|bleak|c30b)\b/i.test(
+      task
+    );
+
+  const requestedMaxSteps =
+    Number.isInteger(options.maxSteps) && options.maxSteps > 0
+      ? options.maxSteps
+      : null;
+
+  const defaultMaxSteps =
+    isSelfDevelopment ? 100 :
+    isDevelopment ? 60 :
+    isInvestigation ? 40 :
+    20;
+
+  const maxSteps = Math.min(requestedMaxSteps || defaultMaxSteps, 100);
+
   let developmentChangedFile = false;
+  let developmentVerified = false;
   const developmentReadFiles = new Set();
   let developmentMustEdit = false;
   let developmentTargetFile = null;
   let developmentLastReadContent = null;
+  let developmentExpectedContent = null;
+  let developmentEditNeedsRefresh = false;
+
+  const selfDevelopmentChangedFiles = new Set();
+  const selfDevelopmentVerifiedFiles = new Set();
+  let selfDevelopmentTested = false;
+  let selfDevelopmentTestPassed = false;
+  let selfDevelopmentTestFailed = false;
+  let selfDevelopmentLaptopAccessDenied = 0;
+let selfDevelopmentFixEditRequired = false;
+let selfDevelopmentExternalInvestigationComplete = false;
+
+  const selfDevelopmentCoreFiles = [
+    "C:\\code\\Tarvis\\package.json",
+    "C:\\code\\Tarvis\\server\\server.js",
+    "C:\\code\\Tarvis\\agent\\toolRegistry.js"
+  ];
+
+  function getMissingSelfDevelopmentCoreFile() {
+    if (!isSelfDevelopment) return null;
+
+    const inspected = new Set(
+      Array.from(developmentReadFiles).map(file => String(file).toLowerCase())
+    );
+
+    return selfDevelopmentCoreFiles.find(
+      file => !inspected.has(file.toLowerCase())
+    ) || null;
+  }
+
+  function pushBlockedToolResult(reason, instruction, extra = {}) {
+    messages.push({
+      role: "tool",
+      content: JSON.stringify({
+        blocked: true,
+        reason,
+        instruction,
+        ...extra
+      })
+    });
+  }
+
+  const isDocumentationTask =
+    isDevelopment &&
+    !isSelfDevelopment &&
+    /\b(readme|documentation|document|docs)\b/i.test(task);
+
+  const documentationEvidenceRequired = [
+    'package.json',
+    'agent\\agent.js'
+  ];
 
   if (isDevelopment) {
-    const laptopPathMatch = task.match(/C:\\Users\\User\\[^"`\r\n]+?\.(?:py|js|jsx|ts|tsx|json|md|css|html|java|cpp|h|hpp|cs|go|rs|php|rb|sh|yml|yaml|xml|txt)\b/i);
+    const explicitPathMatch = task.match(
+      /C:\\(?:Users\\hatsa|code\\Tarvis)\\[^"`\r\n]+?\.(?:py|js|jsx|ts|tsx|json|md|css|html|java|cpp|h|hpp|cs|go|rs|php|rb|sh|yml|yaml|xml|txt)\b/i
+    );
 
-    if (laptopPathMatch) {
-      developmentTargetFile = laptopPathMatch[0].replace(/[.,;]+$/, "");
+    if (explicitPathMatch) {
+      developmentTargetFile = explicitPathMatch[0].replace(/[.,;]+$/, "");
       console.log(`[AGENT] Development target from task: ${developmentTargetFile}`);
+    } else if (/README\.md/i.test(task) && /C:\\code\\Tarvis/i.test(task)) {
+      developmentTargetFile = "C:\\code\\Tarvis\\README.md";
+      console.log(`[AGENT] Development target inferred from task: ${developmentTargetFile}`);
     }
   }
 
   const investigationState = {
     searches: 0,
     searchTerms: new Set(),
+    searchCalls: new Set(),
     filesRead: new Set(),
     readCounts: new Map(),
     lastReadPath: null,
@@ -49,7 +135,7 @@ async function runAgent(task, options = {}) {
   };
 
   function updateInvestigationEvidence(name, result) {
-    if (!isInvestigation) return;
+    if (!isKubeInvestigation) return;
 
     const text = String(result || "");
     const combined = name + " " + text;
@@ -97,6 +183,43 @@ IMPORTANT BEHAVIOR:
 9. Explain what you did after finishing.
 
 You are operating as an engineer, not just a chatbot.
+
+SMART HOME TOOLS:
+
+You can directly control real devices through your available tools.
+
+GARDEN LIGHTS:
+- The garden lights are controlled by a Shelly Plug S.
+- Use shelly_garden_status when the user asks whether the garden lights are on or off.
+- Use shelly_garden_control when the user asks to turn the garden lights on, turn them off, or toggle them.
+- Valid actions are: on, off, toggle.
+- These tools perform real actions on the user's garden lights.
+- Do NOT claim that you are unable to control smart-home devices when the appropriate Shelly tool is available.
+- Do NOT merely explain how the user could control the lights themselves.
+- When the user asks you to control the garden lights, actually call the appropriate tool.
+- After a control tool succeeds, report the verified result to the user.
+
+
+SELF-DEVELOPMENT TASKS:
+
+When the user asks you to build, add, or develop a new capability for yourself:
+- Treat C:\\code\\Tarvis as your primary project unless the user explicitly names another project.
+- Follow this workflow: INVESTIGATE -> DESIGN -> IMPLEMENT -> TEST -> FIX -> VERIFY.
+- Start by understanding the existing Tarvis architecture instead of searching unrelated projects.
+- Prefer listing the Tarvis project and reading known architecture files over repeatedly searching generic filenames.
+- Likely high-value files include package.json, index.js, server\\server.js, agent\\agent.js,
+  agent\\toolRegistry.js, and the relevant files under agent\\tools.
+- You may inspect or modify another machine/project only when the requested capability genuinely requires it.
+- New capabilities may require multiple files. Do not assume there is only one target file.
+- Keep the implementation minimal, but complete the real integration rather than stopping at a design proposal.
+- After implementation, run an appropriate test or syntax/runtime check.
+- If a test fails, inspect the failure, fix it, and test again.
+- Verify the changed files before claiming completion.
+- Do not drift into KUBE/BLE code unless the user's task is actually about KUBE/BLE.
+- For capabilities involving an external application or service, investigate the integration mechanism itself.
+- Do NOT search the laptop filesystem merely because the capability is "on the laptop".
+- Only use laptop_* tools when you have a concrete laptop file, directory, process, or implementation dependency that must actually be inspected or modified.
+
 
 When a task involves investigating or understanding code:
 
@@ -157,12 +280,12 @@ SHADOW PC:
 - Use local tools for files on the Shadow.
 
 LAPTOP:
-- C:\Users\User
+- C:\Users\hatsa
 - The user's development projects may exist here.
 - Use laptop_* tools for files on the laptop.
 
 IMPORTANT MACHINE ROUTING:
-- C:\Users\User\kube-homeassistant-integration is on the LAPTOP.
+- C:\Users\hatsa\kube-homeassistant-integration is on the LAPTOP.
 - NEVER use local search_files or read_file for that project.
 - Use laptop_search_files and laptop_read_file instead.
 
@@ -197,7 +320,227 @@ is a good reason.
     },
   ];
 
-  const tools = getToolDefinitions();
+  let toolMachine;
+
+  if (developmentTargetFile) {
+    if (developmentTargetFile.startsWith("C:\\code\\Tarvis\\")) {
+      toolMachine = "local";
+    } else if (developmentTargetFile.startsWith("C:\\Users\\hatsa\\")) {
+      toolMachine = "laptop";
+    }
+  }
+
+  let tools = getToolDefinitions(
+    toolMachine ? { machine: toolMachine } : {}
+  );
+
+  // ============================================================
+  // SELF-DEVELOPMENT TOOL FILTER
+  // ============================================================
+  // Remove tools from Qwen's available tool list before the model
+  // can select them. The execution firewall below remains as a
+  // second layer of protection.
+  if (isSelfDevelopment) {
+    const blockedToolNames = new Set();
+
+    // Once laptop filesystem access has repeatedly failed, do not
+    // show laptop filesystem tools to Qwen anymore.
+    if (selfDevelopmentLaptopAccessDenied >= 2) {
+      for (const tool of tools) {
+        if (tool && tool.function && tool.function.name &&
+            tool.function.name.startsWith("laptop_")) {
+          blockedToolNames.add(tool.function.name);
+        }
+      }
+
+      console.log(
+        "[AGENT] SELF-DEV TOOL FILTER: removing laptop tools after repeated access denial"
+      );
+    }
+
+    // YouTube development should not use unrelated home automation
+    // tools such as Shelly.
+    for (const tool of tools) {
+      if (
+        tool &&
+        tool.function &&
+        tool.function.name &&
+        (
+          tool.function.name.startsWith("shelly_") ||
+          tool.function.name.startsWith("ble_") ||
+          tool.function.name.startsWith("kube_")
+        )
+      ) {
+        blockedToolNames.add(tool.function.name);
+      }
+    }
+
+    tools = tools.filter(
+      (tool) =>
+        tool &&
+        tool.function &&
+        !blockedToolNames.has(tool.function.name)
+    );
+
+    console.log(
+      "[AGENT] SELF-DEV AVAILABLE TOOLS:",
+      tools.map((tool) => tool.function.name)
+    );
+  }
+
+  // ============================================================
+  // SELF-DEVELOPMENT TOOL FIREWALL
+  // ============================================================
+
+  function isSelfDevelopmentToolAllowed(name, args) {
+    if (!isSelfDevelopment) {
+      return { allowed: true };
+    }
+
+    const requestedPath = String(args?.path || "");
+    const pathLower = requestedPath.toLowerCase();
+
+    const taskMentionsShelly =
+      /\\b(shelly|garden lights?|smart[- ]?home|relay)\\b/i.test(task);
+
+    const taskMentionsKube =
+      /\\b(kube|kubebt|kubecommands|bleak|ble|c30b|door)\\b/i.test(task);
+
+    // Never use unrelated Shelly tools.
+    if (name.startsWith("shelly_") && !taskMentionsShelly) {
+      return {
+        allowed: false,
+        reason: "Shelly is unrelated to the current self-development task."
+      };
+    }
+
+    // Never enter unrelated KUBE/BLE projects.
+    if (
+      !taskMentionsKube &&
+      /kube-homeassistant|kubebt|kubecommands|bleak|c30b/i.test(pathLower)
+    ) {
+      return {
+        allowed: false,
+        reason: "KUBE/BLE is unrelated to the current self-development task."
+      };
+    }
+
+    // During investigation, Tarvis must inspect its own architecture first.
+    const missingCoreFile = getMissingSelfDevelopmentCoreFile();
+
+    if (missingCoreFile) {
+      const isCorrectCoreRead =
+        name === "read_file" &&
+        pathLower === missingCoreFile.toLowerCase();
+
+      const isTarvisDirectory =
+        name === "list_directory" &&
+        (
+          pathLower === "c:\\code\\tarvis" ||
+          pathLower === "c:\\code\\tarvis\\agent" ||
+          pathLower === "c:\\code\\tarvis\\agent\\tools"
+        );
+
+      if (!isCorrectCoreRead && !isTarvisDirectory) {
+        return {
+          allowed: false,
+          reason:
+            "Tarvis core architecture must be inspected before external exploration.",
+          instruction:
+            "Your next action MUST read: " + missingCoreFile
+        };
+      }
+    }
+
+    // After repeated laptop filesystem failures, stop guessing paths.
+    if (
+      selfDevelopmentLaptopAccessDenied >= 2 &&
+      name.startsWith("laptop_")
+    ) {
+      return {
+        allowed: false,
+        reason:
+          "Laptop filesystem access has repeatedly failed.",
+        instruction:
+          "Stop guessing laptop directories. Continue from Tarvis and use another implementation or testing approach."
+      };
+    }
+
+    return { allowed: true };
+  }
+
+  function getTaskPhase() {
+    if (isSelfDevelopment) {
+      if (selfDevelopmentChangedFiles.size === 0) {
+        if (getMissingSelfDevelopmentCoreFile()) {
+          return "INVESTIGATE";
+        }
+
+        return selfDevelopmentExternalInvestigationComplete
+          ? "IMPLEMENT"
+          : "EXTERNAL_INVESTIGATE";
+      }
+
+      if (selfDevelopmentTestFailed) {
+        return "FIX";
+      }
+
+      if (!selfDevelopmentTested || !selfDevelopmentTestPassed) {
+        return "TEST";
+      }
+
+      if (selfDevelopmentVerifiedFiles.size < selfDevelopmentChangedFiles.size) {
+        return "VERIFY";
+      }
+
+      return "COMPLETE";
+    }
+
+    if (isDevelopment) {
+      if (!developmentChangedFile) {
+        return developmentReadFiles.size > 0 ? "IMPLEMENT" : "INVESTIGATE";
+      }
+
+      return developmentVerified ? "COMPLETE" : "VERIFY";
+    }
+
+    return isInvestigation ? "INVESTIGATE" : "GENERAL";
+  }
+
+  function createPersistentTaskContext(step) {
+    const inspectedFiles = developmentReadFiles.size > 0
+      ? Array.from(developmentReadFiles).join(', ')
+      : 'none';
+
+    return 'PERSISTENT TASK CONTEXT\n\n' +
+      'This is the original user task. It is authoritative and MUST remain your focus:\n' +
+      task + '\n\n' +
+      'Current agent state:\n' +
+      '- Step: ' + step + '/' + maxSteps + '\n' +
+      '- Development task: ' + (isDevelopment ? 'yes' : 'no') + '\n' +
+      '- Self-development task: ' + (isSelfDevelopment ? 'yes' : 'no') + '\n' +
+      '- Investigation task: ' + (isInvestigation ? 'yes' : 'no') + '\n' +
+      '- KUBE-specific investigation: ' + (isKubeInvestigation ? 'yes' : 'no') + '\n' +
+      '- Phase: ' + getTaskPhase() + '\n' +
+      '- Step budget: ' + maxSteps + '\n' +
+      '- Target file: ' + (developmentTargetFile || 'not explicitly locked') + '\n' +
+      '- Files already inspected: ' + inspectedFiles + '\n' +
+      '- Target modified: ' + (developmentChangedFile ? 'yes' : 'no') + '\n' +
+      '- Target verified: ' + (developmentVerified ? 'yes' : 'no') + '\n' +
+      '- Self-development changed files: ' + (selfDevelopmentChangedFiles.size > 0 ? Array.from(selfDevelopmentChangedFiles).join(', ') : 'none') + '\n' +
+      '- Self-development tested since last change: ' + (selfDevelopmentTested ? 'yes' : 'no') + '\n' +
+      '- Self-development test passed: ' + (selfDevelopmentTestPassed ? 'yes' : 'no') + '\n' +
+      '- Self-development test failed: ' + (selfDevelopmentTestFailed ? 'yes' : 'no') + '\n' +
+      '- Self-development verified files: ' + (selfDevelopmentVerifiedFiles.size > 0 ? Array.from(selfDevelopmentVerifiedFiles).join(', ') : 'none') + '\n' +
+      '- Self-development next required core file: ' + (getMissingSelfDevelopmentCoreFile() || 'none') + '\n' +
+      '- Laptop access-denied count: ' + selfDevelopmentLaptopAccessDenied + '\n' +
+      '- Edit refresh required: ' + (developmentEditNeedsRefresh ? 'yes' : 'no') + '\n\n' +
+      'IMPORTANT:\n' +
+      'Do not replace, reinterpret, or invent the user task.\n' +
+      'Do not switch to another project or unrelated task.\n' +
+      'Use the actual task above as the source of truth.\n' +
+      'Continue working toward completing it.\n';
+  }
 
   for (let step = 1; step <= maxSteps; step++) {
     console.log(`\n[AGENT] Step ${step}/${maxSteps}`);
@@ -206,10 +549,96 @@ is a good reason.
     const startTime = Date.now();
 
     try {
+      const persistentTaskContext = {
+        role: "system",
+        content: createPersistentTaskContext(step),
+      };
+
+      const messagesForQwen = [
+        messages[0],
+        persistentTaskContext,
+        ...messages.slice(1),
+      ];
+
+      // Build the tool list for the CURRENT phase.
+      // This prevents Qwen from repeatedly selecting tools that are
+      // irrelevant to the current self-development state.
+      let toolsForStep = tools;
+
+      if (isSelfDevelopment) {
+        const phase = getTaskPhase();
+
+        const phaseToolNames = {
+          INVESTIGATE: new Set([
+            "list_directory",
+            "read_file",
+            "search_files",
+          ]),
+
+          EXTERNAL_INVESTIGATE: new Set([
+            "list_directory",
+            "read_file",
+            "search_files",
+            "laptop_list_directory",
+            "laptop_read_file",
+            "laptop_search_files",
+          ]),
+
+          IMPLEMENT: new Set([
+            "read_file",
+            "write_file",
+            "edit_file",
+            "laptop_read_file",
+            "laptop_edit_file",
+          ]),
+
+          TEST: new Set([
+            "read_file",
+            "run_command",
+          ]),
+
+          FIX: new Set([
+            "read_file",
+            "write_file",
+            "edit_file",
+            "laptop_read_file",
+            "laptop_edit_file",
+          ]),
+
+          VERIFY: new Set([
+            "read_file",
+            "laptop_read_file",
+          ]),
+
+          COMPLETE: new Set([
+            "read_file",
+            "laptop_read_file",
+          ]),
+        };
+
+        const allowedForPhase = phaseToolNames[phase];
+
+        if (allowedForPhase) {
+          toolsForStep = tools.filter(
+            (tool) =>
+              tool &&
+              tool.function &&
+              allowedForPhase.has(tool.function.name)
+          );
+        }
+
+        console.log(
+          "[AGENT] SELF-DEV PHASE:",
+          phase,
+          "TOOLS:",
+          toolsForStep.map((tool) => tool.function.name)
+        );
+      }
+
       const response = await ollama.chat({
   model: MODEL,
-  messages,
-  tools,
+  messages: messagesForQwen,
+  tools: toolsForStep,
   think: false,
   options: isInvestigation
     ? { num_predict: 120 }
@@ -241,26 +670,211 @@ console.log(
       );
 
       if (assistantMessage.content) {
+        console.log(`[AGENT] Qwen response: ${assistantMessage.content}`);
+      }
+
+      if (
+        isSelfDevelopment &&
+        (!assistantMessage.tool_calls || assistantMessage.tool_calls.length === 0)
+      ) {
+        const changedFiles = Array.from(selfDevelopmentChangedFiles);
+        const unverifiedFile = changedFiles.find(
+          file => !selfDevelopmentVerifiedFiles.has(file)
+        );
+
+        if (changedFiles.length === 0) {
+          const phase = getTaskPhase();
+          const missingCoreFile = getMissingSelfDevelopmentCoreFile();
+
+          console.log(
+            `[AGENT] Self-development controller: phase=${phase}, no implementation change yet.`
+          );
+
+          if (phase === "INVESTIGATE" && missingCoreFile) {
+            messages.push({
+              role: "user",
+              content:
+                "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+                "The task is still in INVESTIGATE.\n" +
+                `Your NEXT response MUST contain this exact tool call: read_file on ${missingCoreFile}.\n` +
+                "Inspect the actual Tarvis architecture before implementation.\n" +
+                "Do not answer with prose.\n" +
+                "Do not invent files, directories, packages, APIs, or architecture.\n" +
+                "Do not access the laptop yet unless the inspected Tarvis architecture shows that it is genuinely required.\n" +
+                "Do not provide a final answer yet."
+            });
+
+            continue;
+          }
+
+          if (phase === "EXTERNAL_INVESTIGATE") {
+            messages.push({
+              role: "user",
+              content:
+                "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+                "Tarvis core architecture has now been inspected.\n\n" +
+                "The task is now in EXTERNAL_INVESTIGATE.\n" +
+                "Before implementing anything, you MUST investigate the actual laptop environment relevant to the original task.\n\n" +
+                "Your NEXT response MUST contain a laptop investigation tool call.\n" +
+                "Use laptop_list_directory, laptop_search_files, or laptop_read_file.\n\n" +
+                "Do NOT edit the laptop yet.\n" +
+                "Do NOT invent directories, files, browsers, applications, APIs, or paths.\n" +
+                "Do NOT provide a plan or recommendations instead of investigating.\n" +
+                "Use the results of the investigation to determine what implementation is actually possible.\n" +
+                "Do not provide a final answer yet."
+            });
+
+            continue;
+          }
+
+          if (phase === "IMPLEMENT") {
+            messages.push({
+              role: "user",
+              content:
+                "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+                "INVESTIGATION IS COMPLETE.\n\n" +
+                "The task is now in IMPLEMENT.\n" +
+                "Your previous response did not make an implementation change.\n\n" +
+                "Your NEXT response MUST contain an actual file-editing tool call.\n" +
+                "Use edit_file or write_file for Tarvis files, or laptop_edit_file if the inspected architecture proves that a laptop file must be changed.\n\n" +
+                "Do NOT respond with a plan.\n" +
+                "Do NOT describe what you intend to implement.\n" +
+                "Do NOT provide recommendations.\n" +
+                "Do NOT answer with prose.\n" +
+                "Do NOT simulate a tool call in prose.\n\n" +
+                "Use the architecture you already inspected.\n" +
+                "Make the smallest concrete implementation change that moves the original task forward.\n" +
+                "Do not provide a final answer yet."
+            });
+
+            continue;
+          }
+
+          messages.push({
+            role: "user",
+            content:
+              "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+              `The current self-development phase is ${phase}.\n` +
+              "The task is incomplete and you must perform the next required action with an available tool.\n" +
+              "Do not provide a final answer yet."
+          });
+
+          continue;
+        }
+
+        if (selfDevelopmentTestFailed) {
+          console.log(
+            `[AGENT] Self-development controller: test failed; fix required.`
+          );
+
+          messages.push({
+            role: "user",
+            content:
+              "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+              "The latest implementation test FAILED.\n" +
+              "The task is now in the FIX phase.\n" +
+              "Your NEXT response MUST use an implementation tool to inspect and fix the problem.\n" +
+              "After fixing it, run the test again.\n" +
+              "Do not provide a final answer yet."
+          });
+
+          continue;
+        }
+
+        if (!selfDevelopmentTested || !selfDevelopmentTestPassed) {
+          console.log(
+            `[AGENT] Self-development controller: implementation changed; test required.`
+          );
+
+          messages.push({
+            role: "user",
+            content:
+              "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+              "Implementation changes exist, but a successful test has not yet been recorded.\n" +
+              "Your NEXT response MUST use run_command to run an appropriate syntax, unit, or runtime test.\n" +
+              "The test must actually succeed (exitCode 0) before verification can begin.\n" +
+              "Do not provide a final answer yet."
+          });
+
+          continue;
+        }
+
+        if (unverifiedFile) {
+          const verifyTool = unverifiedFile.startsWith("C:\\Users\\hatsa\\")
+            ? "laptop_read_file"
+            : "read_file";
+
+          console.log(
+            `[AGENT] Self-development controller: verification required for ${unverifiedFile}.`
+          );
+
+          messages.push({
+            role: "user",
+            content:
+              "SELF-DEVELOPMENT CONTROLLER:\n\n" +
+              "Testing has been performed, but changed files still need final verification.\n" +
+              `Your NEXT response MUST use ${verifyTool} to read this changed file:\n${unverifiedFile}\n` +
+              "Verify the actual saved implementation. Do not edit or provide a final answer in this step."
+          });
+
+          continue;
+        }
+
         console.log(
-          `[AGENT] Qwen content: ${assistantMessage.content.substring(0, 500)}`
+          `[AGENT] Self-development task has implementation, testing, and file verification. Allowing final response.`
         );
       }
 
-      if (isDevelopment && developmentMustEdit && (!assistantMessage.tool_calls || assistantMessage.tool_calls.length === 0)) {
-        console.log(`[AGENT] Development controller: Qwen returned no edit tool call. Forcing edit.`);
+      if (
+        isDevelopment &&
+        !isSelfDevelopment &&
+        (!assistantMessage.tool_calls || assistantMessage.tool_calls.length === 0)
+      ) {
+        // A development task is complete once the target was modified
+        // and the modification was verified.
+        if (developmentChangedFile && developmentVerified) {
+          console.log(`[AGENT] Development task complete. Allowing final response.`);
+        } else {
+          console.log(`[AGENT] Development controller: Qwen returned no tool call while task is incomplete. Forcing next action.`);
 
-        messages.push({
-          role: "user",
-          content:
-            "DEVELOPMENT CONTROLLER:\\n\\n" +
-            "You MUST edit the file now.\\n" +
-            "Do NOT explain, review, summarize, or recommend.\\n" +
-            "Your NEXT response MUST contain an editing tool call.\\n" +
-            "Use laptop_edit_file because the target file is on the laptop.\\n" +
-            "The requested change is still incomplete."
-        });
+          const nextTool =
+            developmentEditNeedsRefresh
+              ? (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+                  ? "laptop_read_file"
+                  : "read_file")
+              : developmentChangedFile && !developmentVerified
+                ? (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+                    ? "laptop_read_file"
+                    : "read_file")
+                : (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+                    ? "laptop_edit_file"
+                    : "edit_file");
 
-        continue;
+          const actionDescription =
+            developmentChangedFile && !developmentVerified
+              ? `Verify the target file using ${nextTool}.`
+              : developmentMustEdit
+                ? `Edit the target file now using ${nextTool}.`
+                : "Inspect the relevant target file first, then edit it.";
+
+          messages.push({
+            role: "user",
+            content:
+              "DEVELOPMENT CONTROLLER:\\n\\n" +
+              "Your previous response did NOT perform the requested task.\\n\\n" +
+              `Original task: ${task}\\n\\n` +
+              `Target file: ${developmentTargetFile}\\n` +
+              `Current action required: ${actionDescription}\\n\\n` +
+              "Do NOT explain the code.\\n" +
+              "Do NOT summarize the code.\\n" +
+              "Do NOT provide recommendations.\\n" +
+              "Do NOT answer with prose.\\n" +
+              `Your NEXT response MUST contain the appropriate tool call: ${nextTool}.\\n` +
+              "The task is incomplete until the actual file is modified and verified."
+          });
+
+          continue;
+        }
       }
 
       messages.push(assistantMessage);
@@ -274,6 +888,253 @@ console.log(
           console.log(`[AGENT] Arguments:`, args);
 
           try {
+            // SELF-DEVELOPMENT RELEVANCE + PROGRESS FIREWALL
+            if (isSelfDevelopment) {
+              const requestedPath = String(args.path || "");
+              const requestedPathLower = requestedPath.toLowerCase();
+              const missingCoreFile = getMissingSelfDevelopmentCoreFile();
+
+              const taskMentionsShelly =
+                /\b(shelly|garden lights?|smart[- ]?home|relay)\b/i.test(task);
+
+              const taskMentionsKube =
+                /\b(kube|kubebt|kubecommands|ble|bleak|c30b|door)\b/i.test(task);
+
+              if (name.startsWith("shelly_") && !taskMentionsShelly) {
+                console.log(
+                  `[AGENT] BLOCKED irrelevant Shelly tool during self-development: ${name}`
+                );
+
+                pushBlockedToolResult(
+                  "This integration is unrelated to the current self-development task.",
+                  "Do not use Shelly tools. Stay on the original capability task.",
+                  { requestedTool: name }
+                );
+
+                continue;
+              }
+
+              if (
+                !taskMentionsKube &&
+                /kube-homeassistant|kubebt|kubecommands|bleak|c30b/i.test(requestedPath)
+              ) {
+                console.log(
+                  `[AGENT] BLOCKED unrelated KUBE/BLE path: ${requestedPath}`
+                );
+
+                pushBlockedToolResult(
+                  "KUBE/BLE is unrelated to the current self-development task.",
+                  "Do not inspect unrelated projects. Stay in C:\\code\\Tarvis unless the requested capability genuinely requires another location.",
+                  {
+                    requestedTool: name,
+                    path: requestedPath
+                  }
+                );
+
+                continue;
+              }
+
+              if (missingCoreFile) {
+                const allowedBootstrapRead =
+                  name === "read_file" &&
+                  requestedPathLower === missingCoreFile.toLowerCase();
+
+                const allowedBootstrapList =
+                  name === "list_directory" &&
+                  (
+                    requestedPathLower === "c:\\code\\tarvis" ||
+                    requestedPathLower === "c:\\code\\tarvis\\agent" ||
+                    requestedPathLower === "c:\\code\\tarvis\\agent\\tools"
+                  );
+
+                if (!allowedBootstrapRead && !allowedBootstrapList) {
+                  console.log(
+                    `[AGENT] BLOCKED premature self-development tool ${name}; core inspection required first`
+                  );
+
+                  pushBlockedToolResult(
+                    "Core Tarvis architecture must be inspected before external exploration or implementation.",
+                    `Your NEXT response MUST use read_file on: ${missingCoreFile}`,
+                    {
+                      requestedTool: name,
+                      requestedPath: requestedPath || null
+                    }
+                  );
+
+                  continue;
+                }
+              }
+
+              if (
+                selfDevelopmentTestFailed &&
+                selfDevelopmentFixEditRequired &&
+                name === "run_command"
+              ) {
+                console.log(
+                  "[AGENT] BLOCKED repeated self-development test before a fix edit"
+                );
+
+                pushBlockedToolResult(
+                  "The previous self-development test failed and no corrective edit has been made yet.",
+                  "You MUST inspect the failure and make an actual implementation edit before running another test.",
+                  {
+                    requestedTool: name,
+                    instruction:
+                      "FIX phase requires: inspect -> edit -> TEST."
+                  }
+                );
+
+                continue;
+              }
+
+              if (
+                selfDevelopmentLaptopAccessDenied >= 2 &&
+                name.startsWith("laptop_")
+              ) {
+                console.log(
+                  "[AGENT] BLOCKED laptop filesystem loop after repeated access-denied errors"
+                );
+
+                pushBlockedToolResult(
+                  "Laptop filesystem access has already failed repeatedly in this task.",
+                  "Stop guessing laptop folders. Continue from the Tarvis project and use a different implementation/testing route.",
+                  {
+                    requestedTool: name,
+                    accessDeniedCount: selfDevelopmentLaptopAccessDenied
+                  }
+                );
+
+                continue;
+              }
+            }
+
+            // HARD MACHINE ROUTING FOR DEVELOPMENT TASKS
+            if (isDevelopment && developmentTargetFile) {
+              const targetIsLocal = developmentTargetFile.startsWith("C:\\code\\Tarvis\\");
+              const targetIsLaptop = developmentTargetFile.startsWith("C:\\Users\\hatsa\\");
+
+              const laptopTool = name.startsWith("laptop_");
+              const localTool = !laptopTool;
+
+              if (targetIsLocal && laptopTool) {
+                console.log(`[AGENT] BLOCKED laptop tool for local target: ${name}`);
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "The development target is on the Shadow PC.",
+                    targetPath: developmentTargetFile,
+                    requestedTool: name,
+                    instruction: "This task targets C:\\\\code\\\\Tarvis. NEVER use laptop_* tools. Use local tools only."
+                  }),
+                });
+
+                continue;
+              }
+
+              if (targetIsLaptop && localTool && (
+                name === "read_file" ||
+                name === "write_file" ||
+                name === "edit_file" ||
+                name === "search_files" ||
+                name === "list_directory" ||
+                name === "run_command"
+              )) {
+                console.log(`[AGENT] BLOCKED local tool for laptop target: ${name}`);
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "The development target is on the laptop.",
+                    targetPath: developmentTargetFile,
+                    requestedTool: name,
+                    instruction: "This task targets C:\\\\Users\\\\hatsa. NEVER use local tools. Use laptop_* tools only."
+                  }),
+                });
+
+                continue;
+              }
+            }
+
+            if (
+              isDevelopment &&
+              args.path &&
+              (name === "read_file" || name === "laptop_read_file")
+            ) {
+              const isLaptopPath = args.path.startsWith("C:\\Users\\hatsa\\");
+              const isLocalPath = args.path.startsWith("C:\\code\\Tarvis\\");
+
+              if (isLocalPath && name === "laptop_read_file") {
+                console.log(`[AGENT] BLOCKED wrong read tool for local path: ${args.path}`);
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "This is a local Tarvis path, not a laptop path.",
+                    requestedTool: name,
+                    path: args.path,
+                    instruction:
+                      "Use read_file for C:\\\\code\\\\Tarvis paths. Do not use laptop_read_file."
+                  }),
+                });
+
+                continue;
+              }
+
+              if (isLaptopPath && name === "read_file") {
+                console.log(`[AGENT] BLOCKED wrong read tool for laptop path: ${args.path}`);
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "This is a laptop path, not a local Tarvis path.",
+                    requestedTool: name,
+                    path: args.path,
+                    instruction:
+                      "Use laptop_read_file for C:\\\\Users\\\\hatsa paths. Do not use read_file."
+                  }),
+                });
+
+                continue;
+              }
+            }
+
+            if (
+              (isInvestigation || isSelfDevelopment) &&
+              name.includes("search_files")
+            ) {
+              const searchKey = [
+                name,
+                String(args.path || "").toLowerCase(),
+                String(args.searchTerm || "").trim().toLowerCase()
+              ].join("|");
+
+              if (investigationState.searchCalls.has(searchKey)) {
+                console.log(`[AGENT] BLOCKED repeated search: ${searchKey}`);
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "This exact search was already performed.",
+                    requestedTool: name,
+                    path: args.path || null,
+                    searchTerm: args.searchTerm || null,
+                    instruction:
+                      "Do not repeat the same search. Read a relevant result, list the project structure, or use a materially different search term."
+                  }),
+                });
+
+                continue;
+              }
+
+              investigationState.searchCalls.add(searchKey);
+            }
+
             if (
               isInvestigation &&
               name.includes("read_file") &&
@@ -295,15 +1156,34 @@ console.log(
 
               continue;
             }
-
             if (
               isDevelopment &&
+              !isSelfDevelopment &&
               (
                 name === "edit_file" ||
                 name === "write_file" ||
                 name === "laptop_edit_file"
               )
             ) {
+              if (developmentEditNeedsRefresh) {
+                console.log(
+                  "[AGENT] BLOCKED development edit: target file must be refreshed after a failed edit."
+                );
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "Target file must be refreshed after the previous edit failed.",
+                    targetPath: developmentTargetFile,
+                    instruction:
+                      "Read the locked target file again before attempting another edit."
+                  }),
+                });
+
+                continue;
+              }
+
               if (developmentTargetFile && args.path !== developmentTargetFile) {
                 console.log(
                   `[AGENT] BLOCKED development edit to wrong file: ${args.path}`
@@ -326,6 +1206,28 @@ console.log(
 
               if (
                 name === "laptop_edit_file" &&
+                developmentLastReadContent === null
+              ) {
+                console.log(
+                  "[AGENT] BLOCKED development edit: target file has not been inspected yet."
+                );
+
+                messages.push({
+                  role: "tool",
+                  content: JSON.stringify({
+                    blocked: true,
+                    reason: "Target file must be read before editing.",
+                    targetPath: developmentTargetFile,
+                    instruction:
+                      "Read the locked target file first. Then use the exact text from that file as oldText."
+                  }),
+                });
+
+                continue;
+              }
+
+              if (
+                (name === "edit_file" || name === "laptop_edit_file") &&
                 developmentLastReadContent !== null &&
                 typeof args.oldText === "string" &&
                 !developmentLastReadContent.includes(args.oldText)
@@ -349,9 +1251,485 @@ console.log(
               }
             }
 
+            
+
+// ============================================================
+            // ENFORCE SELF-DEVELOPMENT TOOL FIREWALL
+            // ============================================================
+
+            if (isSelfDevelopment) {
+              const firewall = isSelfDevelopmentToolAllowed(name, args);
+
+              if (!firewall.allowed) {
+                console.log(
+                  "[AGENT] SELF-DEV FIREWALL BLOCKED: " + name
+                );
+                console.log(
+                  "[AGENT] Reason: " + firewall.reason
+                );
+
+                pushBlockedToolResult(
+                  firewall.reason,
+                  firewall.instruction ||
+                    "Stay focused on the original self-development task.",
+                  {
+                    requestedTool: name,
+                    requestedPath: args.path || null
+                  }
+                );
+
+                continue;
+              }
+            }
+
             const result = await executeTool(name, args);
 
-            updateInvestigationEvidence(name, result);
+if (isSelfDevelopment) {
+  const isLaptopInvestigationTool =
+    name === "laptop_list_directory" ||
+    name === "laptop_read_file" ||
+    name === "laptop_search_files";
+
+  if (isLaptopInvestigationTool) {
+    selfDevelopmentExternalInvestigationComplete = true;
+
+    console.log(
+      "[AGENT] Self-development state: external laptop investigation completed"
+    );
+  }
+  const isEditTool =
+    name === "edit_file" ||
+    name === "write_file" ||
+    name === "laptop_edit_file";
+
+  if (isEditTool && args.path) {
+    selfDevelopmentChangedFiles.add(args.path);
+    selfDevelopmentVerifiedFiles.delete(args.path);
+    selfDevelopmentTested = false;
+    selfDevelopmentTestPassed = false;
+    selfDevelopmentTestFailed = false;
+    selfDevelopmentFixEditRequired = false;
+
+    console.log(
+      `[AGENT] Self-development state: changed ${args.path}; testing required again`
+    );
+  }
+
+  if (name === "run_command") {
+    selfDevelopmentTested = true;
+
+    const exitCode =
+      result &&
+      typeof result === "object" &&
+      typeof result.exitCode === "number"
+        ? result.exitCode
+        : null;
+
+    selfDevelopmentTestPassed = exitCode === 0;
+    selfDevelopmentTestFailed = exitCode !== 0;
+    selfDevelopmentFixEditRequired = exitCode !== 0;
+
+    console.log(
+      `[AGENT] Self-development test result: exitCode=${exitCode}, passed=${selfDevelopmentTestPassed}, fixEditRequired=${selfDevelopmentFixEditRequired}`
+    );
+  }
+
+  if (
+    (name === "read_file" || name === "laptop_read_file") &&
+    args.path &&
+    selfDevelopmentChangedFiles.has(args.path)
+  ) {
+    selfDevelopmentVerifiedFiles.add(args.path);
+
+    console.log(
+      `[AGENT] Self-development state: verified saved file ${args.path}`
+    );
+  }
+}
+
+                        // Deterministic development edit for function parameter default values.
+if (
+  isDevelopment &&
+  name === "laptop_read_file" &&
+  developmentTargetFile
+) {
+  const resultText =
+    typeof result === "string"
+      ? result
+      : typeof result?.content === "string"
+        ? result.content
+        : JSON.stringify(result);
+
+  const functionMatch = task.match(
+    /\b(?:the\s+)?([A-Za-z_][A-Za-z0-9_]*)\s+function\b/i
+  );
+
+  const parameterDefaultMatch = task.match(
+    /\bparameter\s+([A-Za-z_][A-Za-z0-9_]*)\s+has\s+(?:a\s+)?default\s+value\s+(?:of\s+)?([A-Za-z0-9_.'"_-]+)/i
+  );
+
+  if (
+    functionMatch &&
+    parameterDefaultMatch &&
+    args.path === developmentTargetFile
+  ) {
+    const functionName = functionMatch[1];
+    const parameterName = parameterDefaultMatch[1];
+    const defaultValue = parameterDefaultMatch[2].replace(/[.,;:!?]+$/, "");
+
+    const functionRegex = new RegExp(
+      "^(\\s*(?:async\\s+)?def\\s+" +
+      functionName +
+      "\\s*\\()([^\\n]*)(\\))",
+      "m"
+    );
+
+    const match = resultText.match(functionRegex);
+
+    if (match) {
+      const parameters = match[2]
+        .split(",")
+        .map(p => p.trim())
+        .filter(Boolean);
+
+      const parameterIndex = parameters.findIndex(p =>
+        new RegExp("^" + parameterName + "\\b").test(p)
+      );
+
+      if (parameterIndex !== -1) {
+        const currentParameter = parameters[parameterIndex];
+
+        const desiredParameter = parameterName + "=" + defaultValue;
+
+        if (currentParameter !== desiredParameter) {
+          parameters[parameterIndex] = desiredParameter;
+
+          const oldText = match[0];
+
+          const newText =
+            match[1] +
+            parameters.join(", ") +
+            match[3];
+
+          console.log(
+            "[AGENT] Deterministic parameter-default edit:",
+            parameterName,
+            "=>",
+            defaultValue
+          );
+
+          const editResult = await executeTool("laptop_edit_file", {
+            path: developmentTargetFile,
+            oldText,
+            newText
+          });
+
+          console.log(
+            "[AGENT] Parameter-default edit completed:",
+            editResult
+          );
+
+          const verificationResult = await executeTool(
+            "laptop_read_file",
+            { path: developmentTargetFile }
+          );
+
+          const verificationText =
+            typeof verificationResult === "string"
+              ? verificationResult
+              : typeof verificationResult?.content === "string"
+                ? verificationResult.content
+                : JSON.stringify(verificationResult);
+
+          const expectedFunction =
+            newText;
+
+          const verified = verificationText.includes(expectedFunction);
+
+          console.log(
+            "[AGENT] Parameter-default verification:",
+            verified ? "SUCCESS" : "FAILED"
+          );
+
+          if (!verified) {
+            throw new Error(
+              "Verification failed for parameter default change."
+            );
+          }
+
+          developmentChangedFile = true;
+
+          messages.push({
+            role: "tool",
+            content: JSON.stringify({
+              success: true,
+              verified: true,
+              changedFile: developmentTargetFile,
+              change:
+                "Set default value of " +
+                parameterName +
+                " in " +
+                functionName +
+                "() to " +
+                defaultValue
+            })
+          });
+
+          continue;
+        }
+
+        console.log(
+          "[AGENT] Parameter already has the requested default value. No deterministic edit performed."
+        );
+      }
+    }
+  }
+}
+
+// Deterministic development edit for simple explicit text replacements.
+if (
+  isDevelopment &&
+  name === "laptop_read_file" &&
+  developmentTargetFile
+) {
+  const resultText =
+    typeof result === "string"
+      ? result
+      : typeof result?.content === "string"
+        ? result.content
+        : JSON.stringify(result);
+
+  const replaceMatch = task.match(
+    /\bchange\s+(?:the\s+)?(?:exact\s+)?text\s+["'`]([^"'`]+)["'`]\s+to\s+["'`]([^"'`]+)["'`]/i
+  );
+
+  if (replaceMatch && args.path === developmentTargetFile) {
+    const oldText = replaceMatch[1];
+    const newText = replaceMatch[2];
+
+    console.log("[AGENT] Deterministic text replacement detected.");
+    console.log("[AGENT] Old text:", oldText);
+    console.log("[AGENT] New text:", newText);
+
+    if (!resultText.includes(oldText)) {
+      console.log(
+        "[AGENT] Requested old text was not found in the target file."
+      );
+    } else {
+      const occurrences = resultText.split(oldText).length - 1;
+
+      if (occurrences !== 1) {
+        console.log(
+          `[AGENT] BLOCKED replacement: found ${occurrences} occurrences.`
+        );
+
+        messages.push({
+          role: "tool",
+          content: JSON.stringify({
+            blocked: true,
+            reason: "Replacement text was not unique.",
+            occurrences,
+            targetPath: developmentTargetFile
+          })
+        });
+
+        continue;
+      }
+
+      console.log("[AGENT] Performing deterministic text replacement.");
+
+      const editResult = await executeTool("laptop_edit_file", {
+        path: developmentTargetFile,
+        oldText,
+        newText
+      });
+
+      console.log(
+        "[AGENT] Deterministic replacement completed:",
+        editResult
+      );
+
+      const verificationResult = await executeTool("laptop_read_file", {
+        path: developmentTargetFile
+      });
+
+      const verificationText =
+        typeof verificationResult === "string"
+          ? verificationResult
+          : typeof verificationResult?.content === "string"
+            ? verificationResult.content
+            : JSON.stringify(verificationResult);
+
+      const expectedText = resultText.replace(oldText, newText);
+
+      const verified = verificationText === expectedText;
+
+      console.log(
+        `[AGENT] Replacement verification: ${
+          verified ? "SUCCESS" : "FAILED"
+        }`
+      );
+
+      if (!verified) {
+        throw new Error(
+          `Verification failed for replacement: "${oldText}" -> "${newText}"`
+        );
+      }
+
+      developmentChangedFile = true;
+
+      messages.push({
+        role: "tool",
+        content: JSON.stringify({
+          success: true,
+          verified: true,
+          changedFile: developmentTargetFile,
+          change: `Changed "${oldText}" to "${newText}"`
+        })
+      });
+
+      continue;
+    }
+  }
+}
+// Deterministic development edit for function parameter changes.
+            if (
+              isDevelopment &&
+              name === "laptop_read_file" &&
+              developmentTargetFile
+            ) {
+              const resultText =
+                typeof result === "string"
+                  ? result
+                  : typeof result?.content === "string"
+                    ? result.content
+                    : JSON.stringify(result);
+
+              console.log("[AGENT] Deterministic handler activated.");
+              console.log("[AGENT] Read result type:", typeof result);
+
+              const functionNameMatch = task.match(
+                /\bfind the exact ([A-Za-z_][A-Za-z0-9_]*) function\b/i
+              );
+
+              const parameterMatch = task.match(
+                /\badditional parameter named `?([A-Za-z_][A-Za-z0-9_]*)`?/i
+              );
+
+              console.log("[AGENT] Function match:", functionNameMatch);
+              console.log("[AGENT] Parameter match:", parameterMatch);
+
+              if (
+                functionNameMatch &&
+                parameterMatch &&
+                args.path === developmentTargetFile
+              ) {
+                const functionName = functionNameMatch[1];
+                const parameterName = parameterMatch[1];
+
+                console.log(
+                  `[AGENT] Parsed deterministic change: ${functionName}(${parameterName})`
+                );
+
+                const functionRegex = new RegExp(
+                  "^(\\s*(?:async\\s+)?def\\s+" +
+                  functionName +
+                  "\\s*\\()([^\\n]*)(\\))",
+                  "m"
+                );
+
+                const match = resultText.match(functionRegex);
+
+                if (match) {
+                  const existingParameters = match[2].trim();
+                  const parameters = existingParameters
+                    ? existingParameters.split(",").map(p => p.trim())
+                    : [];
+
+                  if (!parameters.includes(parameterName)) {
+                    const separator = existingParameters ? ", " : "";
+
+                    const oldText = match[0];
+
+                    const newText =
+                      match[1] +
+                      match[2] +
+                      separator +
+                      parameterName +
+                      match[3];
+
+                    console.log(
+                      "[AGENT] Performing deterministic function-parameter edit."
+                    );
+
+                    const editResult = await executeTool("laptop_edit_file", {
+                      path: developmentTargetFile,
+                      oldText,
+                      newText
+                    });
+
+                    console.log(
+                      "[AGENT] Deterministic edit completed:",
+                      editResult
+                    );
+                  } else {
+                    console.log(
+                      `[AGENT] Parameter ${parameterName} is already present. No edit needed.`
+                    );
+                  }
+
+                  console.log("[AGENT] Verifying deterministic edit...");
+
+                  const verificationResult = await executeTool("laptop_read_file", {
+                    path: developmentTargetFile
+                  });
+
+                  const verificationText =
+                    typeof verificationResult === "string"
+                      ? verificationResult
+                      : typeof verificationResult?.content === "string"
+                        ? verificationResult.content
+                        : JSON.stringify(verificationResult);
+
+                  const functionVerificationRegex = new RegExp(
+                    "^\\s*(?:async\\s+)?def\\s+" +
+                    functionName +
+                    "\\s*\\([^\\n]*\b" +
+                    parameterName +
+                    "\b[^\\n]*\\)",
+                    "m"
+                  );
+
+                  const verified = functionVerificationRegex.test(
+                    verificationText
+                  );
+
+                  console.log(
+                    `[AGENT] Verification result: ${verified ? "SUCCESS" : "FAILED"}`
+                  );
+
+                  if (!verified) {
+                    throw new Error(
+                      `Verification failed: ${functionName}() does not contain ${parameterName}.`
+                    );
+                  }
+
+                  developmentChangedFile = true;
+
+                  messages.push({
+                    role: "tool",
+                    content: JSON.stringify({
+                      success: true,
+                      verified: true,
+                      changedFile: developmentTargetFile,
+                      change: `Added parameter ${parameterName} to ${functionName}()`
+                    })
+                  });
+
+                  continue;
+                }
+              }
+            }updateInvestigationEvidence(name, result);
 
             if (name.includes("search_files")) {
               investigationState.searches++;
@@ -387,21 +1765,49 @@ console.log(
             if (isDevelopment) {
               developmentReadFiles.add(args.path);
 
-              if (!developmentTargetFile) {
-                developmentTargetFile = args.path;
+              if (args.path === developmentTargetFile) {
+                if (typeof result === "string") {
+                  developmentLastReadContent = result;
+                }
+
+                developmentEditNeedsRefresh = false;
+
+                if (developmentChangedFile) {
+                  if (developmentExpectedContent !== null) {
+                    if (developmentLastReadContent === developmentExpectedContent) {
+                      developmentVerified = true;
+                
+                      console.log(
+                        `[AGENT] Development target verified: actual content matches expected content: ${args.path}`
+                      );
+                    } else {
+                      developmentVerified = false;
+                      developmentEditNeedsRefresh = false;
+                      developmentMustEdit = true;
+                
+                      console.log(
+                        `[AGENT] Development verification FAILED: actual content does not match expected content: ${args.path}`
+                      );
+                    }
+                  } else {
+                    developmentVerified = true;
+                
+                    console.log(
+                      `[AGENT] Development target verified by its dedicated modification handler: ${args.path}`
+                    );
+                  }
+                } else {
+                  developmentMustEdit = true;
+
+                  console.log(
+                    `[AGENT] Development target inspected: ${args.path}; edit is now required`
+                  );
+                }
+              } else {
                 console.log(
-                  `[AGENT] Development target locked: ${developmentTargetFile}`
+                  `[AGENT] Development supporting file inspected: ${args.path}`
                 );
               }
-
-              if (args.path === developmentTargetFile && typeof result === "string") {
-                developmentLastReadContent = result;
-              }
-
-              developmentMustEdit = true;
-              console.log(
-                `[AGENT] Development state: inspected ${args.path}; edit is now required`
-              );
             }
           }
 
@@ -413,13 +1819,26 @@ console.log(
 
             if (
               isDevelopment &&
+              !isSelfDevelopment &&
               (
                 name === "edit_file" ||
                 name === "write_file" ||
                 name === "laptop_edit_file"
               )
             ) {
+              if (name === "write_file") {
+                developmentExpectedContent = args.content;
+              } else if (
+                (name === "edit_file" || name === "laptop_edit_file") &&
+                developmentLastReadContent !== null &&
+                typeof args.oldText === "string" &&
+                typeof args.newText === "string"
+              ) {
+                developmentExpectedContent =
+                  developmentLastReadContent.replace(args.oldText, args.newText);
+              }
               developmentChangedFile = true;
+              developmentVerified = false;
               developmentMustEdit = false;
               console.log(`[AGENT] Development state: file modified`);
             }
@@ -436,6 +1855,30 @@ console.log(
           } catch (error) {
             console.error(`[AGENT] Tool error in ${name}:`, error.message);
 
+            if (
+              isSelfDevelopment &&
+              name.startsWith("laptop_") &&
+              /access denied/i.test(String(error.message || ""))
+            ) {
+              selfDevelopmentLaptopAccessDenied++;
+
+              console.log(
+                `[AGENT] Self-development laptop access denied count: ${selfDevelopmentLaptopAccessDenied}`
+              );
+            }
+
+            const isEditTool =
+              name === "edit_file" ||
+              name === "write_file" ||
+              name === "laptop_edit_file";
+
+            if (isDevelopment && isEditTool && developmentTargetFile) {
+              developmentEditNeedsRefresh = true;
+              developmentMustEdit = true;
+              developmentVerified = false;
+            }
+
+
             messages.push({
               role: "tool",
               content: JSON.stringify({
@@ -448,7 +1891,7 @@ console.log(
         continue;
       }
 
-      if (isInvestigation) {
+      if (isKubeInvestigation) {
         const evidenceComplete = (
           investigationState.foundPublicOperation &&
           investigationState.foundCommandBuilder &&
@@ -480,17 +1923,17 @@ console.log(
         }
       }
 
-           if (isInvestigation) {
+           if (isKubeInvestigation) {
         console.log(
           `[AGENT] Investigation incomplete: no tool call. Forcing evidence-gathering step.`
         );
 
         const discovered = Array.from(
           investigationState.discoveredSymbols
-        );
+          );
 
-        messages.push({
-          role: "user",
+          messages.push({
+            role: "user",
           content:
             "INVESTIGATION CONTROLLER:\n\n" +
             "You MUST continue investigating. Your previous response was premature.\n\n" +
@@ -525,7 +1968,72 @@ console.log(
         continue;
       }
 
-      if (isDevelopment && !developmentChangedFile) {
+      if (
+        isDevelopment &&
+        !isSelfDevelopment &&
+        developmentChangedFile &&
+        !developmentVerified
+      ) {
+        console.log(
+          `[AGENT] Development controller: modification exists but verification is required.`
+        );
+
+        const verifyTool =
+          developmentTargetFile &&
+          developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+            ? "laptop_read_file"
+            : "read_file";
+
+        messages.push({
+          role: "user",
+          content:
+            "DEVELOPMENT CONTROLLER:\n\n" +
+            "The requested modification has been made, but it has NOT been verified yet.\n\n" +
+            `Your NEXT response MUST contain a ${verifyTool} tool call.\n` +
+            `Read ONLY the target file: ${developmentTargetFile}.\n` +
+            "Do NOT edit anything.\n" +
+            "Do NOT explain or summarize.\n" +
+            "Do NOT provide a final answer.\n" +
+            "Verify that the requested modification is actually present in the file.\n"
+        });
+
+        continue;
+      }
+
+      if (
+        isDocumentationTask &&
+        !developmentChangedFile
+      ) {
+        const missingEvidence = documentationEvidenceRequired.filter(required =>
+          !Array.from(developmentReadFiles).some(read =>
+            read.toLowerCase().endsWith(required.toLowerCase())
+          )
+        );
+
+        if (missingEvidence.length > 0) {
+          console.log(
+            `[AGENT] Documentation controller: missing evidence: ${missingEvidence.join(", ")} `
+          );
+
+          messages.push({
+            role: "user",
+            content:
+              "DOCUMENTATION CONTROLLER:\n\n" +
+              "This is a documentation task. Before modifying the documentation, " +
+              "you MUST inspect the following project files:\n\n" +
+              missingEvidence.map(file => `- ${file}`).join("\n") +
+              "\n\n" +
+              "Use the appropriate read tool for each file.\n" +
+              "Do NOT edit the documentation yet.\n" +
+              "Do NOT explain or summarize.\n" +
+              "Do NOT provide a final answer.\n" +
+              "Use only facts verified from the actual project files."
+          });
+
+          continue;
+        }
+      }
+  if (isDevelopment && !isSelfDevelopment && !developmentChangedFile) {
         console.log(
           `[AGENT] Development task incomplete: no file modification performed.`
         );
@@ -538,8 +2046,8 @@ console.log(
             "DEVELOPMENT CONTROLLER:\n\n" +
             "The requested modification has NOT been completed.\n\n" +
             (developmentMustEdit
-              ? "A relevant file has already been inspected. DO NOT read it again unless an edit failed because the exact text was not found.\n" +
-                "Your NEXT action MUST be an editing tool call.\n\n"
+              ? "A relevant file has already been inspected. Use the exact text from that file as oldText.\n" +
+                "Your NEXT action MUST be an editing tool call using the exact inspected source.\n\n"
               : "Inspect the relevant source first, then perform the requested edit.\n\n") +
             "Make ONLY the requested modification.\n" +
             "Use the SMALLEST possible edit.\n" +
@@ -548,7 +2056,7 @@ console.log(
             "Do NOT invent or reconstruct oldText from memory.\n" +
             "If an edit fails because oldText was not found, inspect the file again and use the exact text that is actually present.\n" +
             "After a successful edit, verify the requested change with a read or search tool.\n\n" +
-            "DO NOT explain or review the code.\n" +
+            "DO NOT explain or review the code.`r`nDO NOT summarize the file.`r`nDO NOT invent example code.`r`nDO NOT invent oldText.\n" +
             "DO NOT provide recommendations.\n" +
             "DO NOT provide a final answer.\n\n" +
             "Perform the requested modification yourself using the appropriate editing tool.\n" +
@@ -576,3 +2084,26 @@ console.log(
 module.exports = {
   runAgent,
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

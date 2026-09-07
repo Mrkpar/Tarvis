@@ -11,13 +11,14 @@ const {
   editFile: laptopEditFile,
 } = require("./tools/laptopWorker");
 const { runCommand } = require("./tools/terminal");
+const { getGardenStatus, controlGardenLights } = require("./tools/shelly");
 
 const fs = require("fs");
 
 const tools = {
 list_directory: {
 description:
-"List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\User on the laptop.",
+"List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\hatsa on the laptop.",
 execute: async ({ path }) => {
 return listDirectory(path);
 },
@@ -25,7 +26,7 @@ return listDirectory(path);
 
 read_file: {
 description:
-"Read a text file on the SHADOW PC only. Do NOT use this for files under C:\\Users\\User on the laptop.",
+"Read a text file on the SHADOW PC only. Do NOT use this for files under C:\\Users\\hatsa on the laptop.",
 execute: async ({ path }) => {
 return readFile(path);
 },
@@ -33,7 +34,7 @@ return readFile(path);
 
 laptop_list_directory: {
 description:
-"List files and directories on the LAPTOP only. Use this for paths under C:\\Users\\User. Do NOT use list_directory for laptop paths.",
+"List files and directories on the LAPTOP only. Use this for paths under C:\\Users\\hatsa. Do NOT use list_directory for laptop paths.",
 execute: async ({ path }) => {
 return laptopListDirectory(path);
 },
@@ -41,7 +42,7 @@ return laptopListDirectory(path);
 
 laptop_read_file: {
 description:
-"Read a text file on the LAPTOP only. Use this for paths under C:\\Users\\User. Do NOT use read_file for laptop files.",
+"Read a text file on the LAPTOP only. Use this for paths under C:\\Users\\hatsa. Do NOT use read_file for laptop files.",
 execute: async ({ path }) => {
 return laptopReadFile(path);
 },
@@ -49,7 +50,7 @@ return laptopReadFile(path);
 
 laptop_search_files: {
 description:
-"Search files recursively on the LAPTOP only. Use this for projects under C:\\Users\\User. Do NOT use search_files for laptop projects.",
+"Search files recursively on the LAPTOP only. Use this for projects under C:\\Users\\hatsa. Do NOT use search_files for laptop projects.",
 execute: async ({ path, searchTerm }) => {
 return laptopSearchFiles(path, searchTerm);
 },
@@ -110,7 +111,7 @@ throw new Error(`File does not exist: ${path}`);
 
 search_files: {
 description:
-"Search files recursively on the SHADOW PC only. Do NOT use this for files under C:\\Users\\User on the laptop.",
+"Search files recursively on the SHADOW PC only. Do NOT use this for files under C:\\Users\\hatsa on the laptop.",
 execute: async ({ path, searchTerm }) => {
 return searchFiles(path, searchTerm);
 },
@@ -123,21 +124,52 @@ execute: async ({ command, cwd }) => {
 return runCommand(command, cwd);
 },
 },
+
+
+  shelly_garden_status: {
+    description:
+      "Get the current ON/OFF state of the garden lights through the local Shelly Plug S.",
+    execute: async () => {
+      return getGardenStatus();
+    },
+  },
+
+  shelly_garden_control: {
+    description:
+      "Control the garden lights through the local Shelly Plug S. Use action on, off, or toggle. The tool verifies the resulting state.",
+    execute: async ({ action }) => {
+      return controlGardenLights(action);
+    },
+  },
 };
 
-function getToolDefinitions() {
-return Object.entries(tools).map(([name, tool]) => ({
-type: "function",
-function: {
-name,
-description: tool.description,
-parameters: {
-type: "object",
-properties: getParameters(name),
-required: getRequired(name),
-},
-},
-}));
+function getToolDefinitions(options = {}) {
+  const { machine } = options;
+
+  let availableTools = Object.entries(tools);
+
+  if (machine === "local") {
+    availableTools = availableTools.filter(([name]) => !name.startsWith("laptop_"));
+  }
+
+  if (machine === "laptop") {
+    availableTools = availableTools.filter(([name]) =>
+      name.startsWith("laptop_")
+    );
+  }
+
+  return availableTools.map(([name, tool]) => ({
+    type: "function",
+    function: {
+      name,
+      description: tool.description,
+      parameters: {
+        type: "object",
+        properties: getParameters(name),
+        required: getRequired(name),
+      },
+    },
+  }));
 }
 
 function getParameters(name) {
@@ -211,6 +243,16 @@ case "run_command":
     },
   };
 
+case "shelly_garden_control":
+  return {
+    action: {
+      type: "string",
+      enum: ["on", "off", "toggle"],
+      description:
+        "Desired garden-light action: on, off, or toggle.",
+    },
+  };
+
 case "laptop_list_directory":
   return {
     path: {
@@ -238,6 +280,9 @@ case "laptop_search_files":
       description: "Text to search for.",
     },
   };
+
+case "shelly_garden_control":
+  return ["action"];
 
 case "laptop_edit_file":
   return {

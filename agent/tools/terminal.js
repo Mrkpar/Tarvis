@@ -1,6 +1,6 @@
 const { exec } = require("child_process");
 
-function runCommand(command, cwd = "C:\\Users\\User") {
+function runCommand(command, cwd = "C:\\code\\Tarvis") {
   return new Promise((resolve, reject) => {
     exec(
       command,
