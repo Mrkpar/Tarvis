@@ -7,3 +7,5 @@ data/tarvisSettings.json
 !.env.example
 
 *.backup*
+
+tarvis-updater.log

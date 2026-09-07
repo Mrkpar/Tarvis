@@ -1,6 +1,8 @@
 const { Ollama } = require("ollama");
 
-const ollama = new Ollama();
+const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
+
+const ollama = new Ollama({ host });
 
 async function chat(messages) {
   const response = await ollama.chat({
