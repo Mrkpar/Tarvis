@@ -4,7 +4,10 @@ const {
   executeTool,
 } = require("./toolRegistry");
 
-const ollama = new Ollama();
+const host =
+  process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
+
+const ollama = new Ollama({ host });
 
 const MODEL = "qwen3:8b";
 
