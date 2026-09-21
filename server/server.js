@@ -1,4 +1,6 @@
-const express = require("express");
+﻿const express = require("express");
+const { controlGardenLights } = require("../agent/tools/shelly");
+const { db } = require("./firebaseAdmin");
 const {
   loadConversation,
   askTarvis,
@@ -23,13 +25,17 @@ const {
   updateMemory,
 } = require("../memory/memoryManager");
 
+const {
+  requireAuth,
+  requirePermission,
+} = require("./authMiddleware");
 const app = express();
 const PORT = 3000;
 
 app.use(express.json());
 app.use(express.static("public"));
 
-app.post("/chat", async (req, res) => {
+app.post("/chat", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     const question = req.body.message;
 
@@ -114,7 +120,7 @@ app.post("/chat", async (req, res) => {
   }
 });
 
-app.post("/chat/stream", async (req, res) => {
+app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     const question = req.body.message;
 
@@ -145,13 +151,13 @@ app.post("/chat/stream", async (req, res) => {
       // German
       /\b(schalte|schalten)\b.*\b(ein|aus)\b/i,
       /\b(mach|macht)\b.*\b(an|aus)\b/i,
-      /\b(oeffne|offne|�ffne|schliesse|schlie�e|starte|stoppe|spiele)\b/i,
+      /\b(oeffne|offne|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ffne|schliesse|schlieÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½e|starte|stoppe|spiele)\b/i,
 
       // Hungarian
       /\b(kapcsold|kapcsolja|kapcsolj)\b.*\b(be|ki|fel|le)\b/i,
       /\b(nyisd|nyissa|nyiss)\b.*\b(ki|meg)\b/i,
-      /\b(zard|z�rd|zarja|z�rja)\b.*\b(be|le)\b/i,
-      /\b(inditsd|ind�tsd|indits|ind�ts|allitsd|�ll�tsd)\b/i,
+      /\b(zard|zÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½rd|zarja|zÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½rja)\b.*\b(be|le)\b/i,
+      /\b(inditsd|indÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½tsd|indits|indÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ts|allitsd|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½llÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½tsd)\b/i,
 
       // Italian
       /\b(accendi|spegni|apri|chiudi|avvia|ferma|riproduci)\b/i,
@@ -160,7 +166,7 @@ app.post("/chat/stream", async (req, res) => {
       /\b(enciende|apaga|abre|cierra|inicia|para|reproduce)\b/i,
 
       // French
-      /\b(allume|eteins|�teins|ouvre|ferme|demarre|d�marre|arrete|arr�te|joue)\b/i,
+      /\b(allume|eteins|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½teins|ouvre|ferme|demarre|dÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½marre|arrete|arrÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½te|joue)\b/i,
     ];
 
     // Self-development detector.
@@ -176,21 +182,21 @@ app.post("/chat/stream", async (req, res) => {
       /\bautonomously\b.*\b(build|develop|create|implement|add|modify)\b/i,
 
       // German
-      /\b(baue|entwickle|erstelle|implementiere|füge|hinzu)\b.*\b(fähigkeit|faehigkeit|tool|funktion|integration)\b.*\b(für dich selbst|fuer dich selbst|für tarvis|fuer tarvis)\b/i,
+      /\b(baue|entwickle|erstelle|implementiere|fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼ge|hinzu)\b.*\b(fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤higkeit|faehigkeit|tool|funktion|integration)\b.*\b(fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼r dich selbst|fuer dich selbst|fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼r tarvis|fuer tarvis)\b/i,
       /\b(bring dir selbst|lerne selbst|entwickle dich selbst|verbessere dich selbst)\b/i,
 
       // Hungarian
-      /\b(építsd|epitsd|fejleszd|hozd létre|hozd letre|implementáld|implementald)\b.*\b(képesség|kepesseg|eszköz|eszkoz|funkció|funkcio|integráció|integracio)\b.*\b(magadnak|magad számára|magad szamara|tarvisnak)\b/i,
-      /\b(fejleszd magad|tanítsd magad|tanitsd magad)\b/i,
+      /\b(ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tsd|epitsd|fejleszd|hozd lÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©tre|hozd letre|implementÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ld|implementald)\b.*\b(kÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pessÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©g|kepesseg|eszkÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶z|eszkoz|funkciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³|funkcio|integrÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³|integracio)\b.*\b(magadnak|magad szÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ra|magad szamara|tarvisnak)\b/i,
+      /\b(fejleszd magad|tanÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tsd magad|tanitsd magad)\b/i,
 
       // Italian
-      /\b(costruisci|sviluppa|crea|implementa|aggiungi)\b.*\b(capacità|capacita|strumento|funzione|integrazione)\b.*\b(per te stesso|per tarvis)\b/i,
+      /\b(costruisci|sviluppa|crea|implementa|aggiungi)\b.*\b(capacitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â |capacita|strumento|funzione|integrazione)\b.*\b(per te stesso|per tarvis)\b/i,
 
       // Spanish
-      /\b(construye|desarrolla|crea|implementa|añade|anade)\b.*\b(capacidad|herramienta|función|funcion|integración|integracion)\b.*\b(para ti mismo|para tarvis)\b/i,
+      /\b(construye|desarrolla|crea|implementa|aÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â±ade|anade)\b.*\b(capacidad|herramienta|funciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n|funcion|integraciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n|integracion)\b.*\b(para ti mismo|para tarvis)\b/i,
 
       // French
-      /\b(construis|développe|developpe|crée|cree|implémente|implemente|ajoute)\b.*\b(capacité|capacite|outil|fonctionnalité|fonctionnalite|intégration|integration)\b.*\b(pour toi-même|pour toi meme|pour tarvis)\b/i,
+      /\b(construis|dÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©veloppe|developpe|crÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©e|cree|implÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©mente|implemente|ajoute)\b.*\b(capacitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©|capacite|outil|fonctionnalitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©|fonctionnalite|intÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©gration|integration)\b.*\b(pour toi-mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âªme|pour toi meme|pour tarvis)\b/i,
     ];
 
     const requiresSelfDevelopment = selfDevelopmentPatterns.some((pattern) =>
@@ -242,7 +248,116 @@ app.post("/chat/stream", async (req, res) => {
   }
 });
 
-app.post("/agent", async (req, res) => {
+/* ===== TICWATCH / REMOTE API ===== */
+
+app.get(
+  "/remote/lights/status",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      const { getGardenStatus } = require("../agent/tools/shelly");
+      const result = await getGardenStatus();
+      res.json(result);
+    } catch (error) {
+      console.error("[REMOTE LIGHTS STATUS]", error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
+
+app.post(
+  "/remote/lights/on",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      const response = await askTarvisAgent("Turn the garden lights on.");
+      res.json({ success: true, response });
+    } catch (error) {
+      console.error("[REMOTE LIGHTS ON]", error);
+      res.status(500).json({
+        error: error.message,
+      });
+    }
+  }
+);
+
+app.post(
+  "/remote/lights/off",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      const response = await askTarvisAgent("Turn the garden lights off.");
+      res.json({ success: true, response });
+    } catch (error) {
+      console.error("[REMOTE LIGHTS OFF]", error);
+      res.status(500).json({
+        error: error.message,
+      });
+    }
+  }
+);
+
+app.post(
+  "/remote/gate/open",
+  requireAuth,
+  requirePermission("gate"),
+  async (req, res) => {
+    try {
+      const user = req.user;
+
+      const docRef = await db.collection("commands").add({
+        action: "open",
+        status: "pending",
+        createdBy: user.uid,
+        createdAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      });
+
+      res.json({
+        success: true,
+        action: "open",
+        commandId: docRef.id,
+      });
+    } catch (error) {
+      console.error("[REMOTE GATE OPEN]", error);
+      res.status(500).json({
+        error: error.message,
+      });
+    }
+  }
+);
+
+app.post(
+  "/remote/gate/close",
+  requireAuth,
+  requirePermission("gate"),
+  async (req, res) => {
+    try {
+      const user = req.user;
+
+      const docRef = await db.collection("commands").add({
+        action: "close",
+        status: "pending",
+        createdBy: user.uid,
+        createdAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      });
+
+      res.json({
+        success: true,
+        action: "close",
+        commandId: docRef.id,
+      });
+    } catch (error) {
+      console.error("[REMOTE GATE CLOSE]", error);
+      res.status(500).json({
+        error: error.message,
+      });
+    }
+  }
+);
+app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     const task = req.body.message;
 
@@ -283,3 +398,9 @@ function startServer() {
 module.exports = {
   startServer,
 };
+
+
+
+
+
+

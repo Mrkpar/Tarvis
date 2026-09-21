@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid} {
+
+      allow read: if request.auth != null
+                  && (
+                    request.auth.uid == uid
+                    || isOwner(request.auth.uid)
+                  );
+
+      allow create, update, delete: if request.auth != null
+                                    && isOwner(request.auth.uid);
+    }
+
+
+    match /commands/{commandId} {
+
+      allow create: if request.auth != null
+                    && hasPermission(request.auth.uid, "gate")
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.action in ["open", "close"]
+                    && request.resource.data.status == "pending";
+
+      allow read, update, delete: if false;
+    }
+
+
+    match /lightCommands/{commandId} {
+
+      allow create: if request.auth != null
+                    && hasPermission(request.auth.uid, "lights")
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.action in ["on", "off"]
+                    && request.resource.data.status == "pending";
+
+      allow read, update, delete: if false;
+    }
+
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+
+    function isOwner(uid) {
+      return exists(
+        /databases/$(database)/documents/users/$(uid)
+      )
+      && get(
+        /databases/$(database)/documents/users/$(uid)
+      ).data.role == "owner";
+    }
+
+
+    function hasPermission(uid, permission) {
+      return exists(
+        /databases/$(database)/documents/users/$(uid)
+      )
+      && get(
+        /databases/$(database)/documents/users/$(uid)
+      ).data["permission." + permission] == true;
+    }
+
+  }
+}

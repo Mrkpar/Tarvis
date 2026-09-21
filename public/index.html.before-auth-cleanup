@@ -1,0 +1,270 @@
+﻿<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Tarvis</title>
+
+  <link rel="stylesheet" href="style.css" />  <link rel="stylesheet" href="login.css" />
+</head>
+
+<body>
+
+    <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">T</div>
+      <div class="login-label">TARVIS SYSTEM</div>
+      <h1>Welcome.</h1>
+      <p>Sign in to access your home.</p>
+
+      <div id="login-form">
+        <input
+          id="login-email"
+          type="email"
+          placeholder="Email"
+          autocomplete="email"
+          required
+        />
+
+        <div class="password-wrapper">
+          <input
+            id="login-password"
+            type="password"
+            placeholder="Password"
+            autocomplete="current-password"
+            required
+          />
+          <button
+            type="button"
+            id="toggle-password"
+            class="password-toggle"
+            aria-label="Show password"
+          >&#128065;</button>
+        </div>
+
+        <button type="button" class="login-button">
+          SIGN IN
+        </button>
+
+        <div id="login-error" class="login-error"></div>
+      </div>
+    </div>
+  </div>
+<div class="app">
+<!-- Sidebar -->
+<aside class="sidebar">
+
+  <div class="brand">
+    <div class="brand-mark">T</div>
+    <div>
+      <div class="brand-name">TARVIS</div>
+      <div class="brand-status">&#9679; ONLINE</div>
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="section-label">GATE</div>
+
+    <button id="open-gate-button" class="control-button">
+      <span class="control-icon">&#8599;</span>
+      <span>Open Gate</span>
+    </button>
+
+    <button id="close-gate-button" class="control-button">
+      <span class="control-icon">&#8601;</span>
+      <span>Close Gate</span>
+    </button>
+
+    <div id="gate-status" class="control-status"></div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="section-label">GARDEN LIGHTS</div>
+
+    <div class="light-controls">
+      <button class="control-button light-button">
+        <span class="control-icon">&#9728;</span>
+        <span>ON</span>
+      </button>
+
+      <button class="control-button light-button">
+        <span class="control-icon">&#9675;</span>
+        <span>OFF</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="sidebar-spacer"></div>
+
+  <nav class="sidebar-nav">
+    <button id="home-nav-button" class="nav-button active">
+      <span>&#8962;</span>
+      Home
+    </button>
+
+    <button id="chat-nav-button" class="nav-button">
+      <span>&#9672;</span>
+      Chat
+    </button>
+
+    <button id="settings-nav-button" class="nav-button">
+      <span>&#9881;</span>
+      Settings
+    </button>
+  </nav>
+
+</aside>
+
+<!-- Main content -->
+<main class="main-content">
+
+  <header class="topbar">
+    <div>
+      <div class="page-label">HOME</div>
+      <h1>Welcome back.</h1>
+    </div>
+
+    <div class="system-status">
+      <span class="status-dot"></span>
+      SYSTEM ONLINE
+    </div>
+  </header>
+
+  <section class="dashboard">
+
+    <div class="welcome-card">
+      <div class="tarvis-symbol">T</div>
+
+      <div>
+        <div class="welcome-label">TARVIS SYSTEM</div>
+        <h2>Home Control</h2>
+        <p>
+          Your home is connected and ready.
+        </p>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+
+      <div class="dashboard-card">
+        <div class="card-label">GATE</div>
+        <div class="card-title">Main Gate</div>
+        <div class="card-status">
+          <span class="status-dot"></span>
+          Ready
+        </div>
+      </div>
+
+      <div class="dashboard-card">
+        <div class="card-label">GARDEN</div>
+        <div class="card-title">Lights</div>
+        <div class="card-status">
+          <span class="status-dot"></span>
+          Ready
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <section id="chat-view" class="chat-view" style="display: none;">
+
+    <header class="topbar">
+      <div>
+        <div class="page-label">CHAT</div>
+        <h1>Talk to Tarvis.</h1>
+      </div>
+
+      <div class="system-status">
+        <span class="status-dot"></span>
+        ONLINE
+      </div>
+    </header>
+
+    <div id="chat" class="chat"></div>
+
+    <form id="chat-form" class="chat-form">
+      <input
+        id="message-input"
+        type="text"
+        placeholder="Talk to Tarvis..."
+        autocomplete="off"
+      />
+
+      <button type="submit">Send</button>
+    </form>
+
+  </section>
+</main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore-compat.js"></script>
+
+<script src="firebase.js"></script>
+
+<script src="marked.umd.js"></script>
+<script src="app.js"></script>
+
+<script>
+const loginButton = document.querySelector(".login-button");
+const loginEmail = document.getElementById("login-email");
+const loginPassword = document.getElementById("login-password");
+const loginError = document.getElementById("login-error");
+const loginScreen = document.getElementById("login-screen");
+const togglePassword = document.getElementById("toggle-password");
+
+console.log("TARVIS INLINE LOGIN JS LOADED");
+
+auth.onAuthStateChanged((user) => {
+  console.log("AUTH STATE:", user ? "SIGNED IN" : "SIGNED OUT");
+
+  loginScreen.style.display = user ? "none" : "flex";
+});
+
+loginButton.addEventListener("click", async () => {
+  console.log("LOGIN BUTTON CLICKED");
+
+  loginError.textContent = "Signing in...";
+
+  try {
+    await auth.signInWithEmailAndPassword(
+      loginEmail.value.trim(),
+      loginPassword.value
+    );
+
+    console.log("LOGIN SUCCESS");
+    loginError.textContent = "";
+    loginScreen.style.display = "none";
+
+  } catch (error) {
+    console.error("LOGIN ERROR:", error);
+    loginError.textContent = "Invalid email or password.";
+  }
+});
+
+togglePassword.addEventListener("click", () => {
+  const showing = loginPassword.type === "text";
+
+  loginPassword.type = showing ? "password" : "text";
+  togglePassword.textContent = showing ? "👁" : "🙈";
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

@@ -12,6 +12,7 @@
   "type": "commonjs",
   "dependencies": {
     "express": "^5.2.1",
+    "firebase-admin": "^14.4.0",
     "marked": "^18.0.11",
     "ollama": "^0.6.3"
   }

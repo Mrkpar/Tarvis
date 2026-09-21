@@ -9,3 +9,10 @@ data/tarvisSettings.json
 *.backup*
 
 tarvis-updater.log
+
+esp32/**/secrets.h
+
+credentials/
+
+.firebase/
+esp32/secrets.h.txt
