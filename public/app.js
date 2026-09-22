@@ -1,3 +1,4 @@
+const API_BASE_URL = "https://raspberrypi.tail02e614.ts.net";
 ﻿const chat = document.getElementById("chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
@@ -70,7 +71,7 @@ if (form && input && chat) {
 
       const idToken = await user.getIdToken();
 
-      const response = await fetch("/chat/stream", {
+      const response = await fetch(`${API_BASE_URL}/chat/stream`, {
         method: "POST",
 
         headers: {
@@ -264,7 +265,7 @@ async function updateLightStatus() {
 
     const idToken = await user.getIdToken();
 
-    const response = await fetch("/remote/lights/status", {
+    const response = await fetch(`${API_BASE_URL}/remote/lights/status`, {
       method: "GET",
       headers: {
         "Authorization": `Bearer ${idToken}`
@@ -307,22 +308,18 @@ async function sendLightCommand(command) {
       throw new Error("Not signed in.");
     }
 
-    const message =
-      command === "on"
-        ? "Turn the garden lights on."
-        : "Turn the garden lights off.";
-
     const idToken = await user.getIdToken();
 
-    const response = await fetch("/agent", {
+    const endpoint =
+      command === "on"
+        ? `${API_BASE_URL}/remote/lights/on`
+        : `${API_BASE_URL}/remote/lights/off`;
+
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
         "Authorization": `Bearer ${idToken}`
-      },
-      body: JSON.stringify({
-        message
-      })
+      }
     });
 
     const data = await response.json();

@@ -32,6 +32,26 @@ const {
 const app = express();
 const PORT = 3000;
 
+const ALLOWED_ORIGIN = "https://tarvis-d3194.web.app";
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin === ALLOWED_ORIGIN) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
 app.use(express.json());
 app.use(express.static("public"));
 
@@ -272,8 +292,9 @@ app.post(
   requirePermission("lights"),
   async (req, res) => {
     try {
-      const response = await askTarvisAgent("Turn the garden lights on.");
-      res.json({ success: true, response });
+      const { controlGardenLights } = require("../agent/tools/shelly");
+      const result = await controlGardenLights("on");
+      res.json(result);
     } catch (error) {
       console.error("[REMOTE LIGHTS ON]", error);
       res.status(500).json({
@@ -289,8 +310,9 @@ app.post(
   requirePermission("lights"),
   async (req, res) => {
     try {
-      const response = await askTarvisAgent("Turn the garden lights off.");
-      res.json({ success: true, response });
+      const { controlGardenLights } = require("../agent/tools/shelly");
+      const result = await controlGardenLights("off");
+      res.json(result);
     } catch (error) {
       console.error("[REMOTE LIGHTS OFF]", error);
       res.status(500).json({
