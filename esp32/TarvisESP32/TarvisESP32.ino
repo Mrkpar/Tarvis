@@ -23,6 +23,7 @@ AsyncClient aClient(ssl_client);
 Firestore::Documents Docs;
 
 AsyncResult firestoreResult;
+QueryOptions queryOptions;
 
 unsigned long dataMillis = 0;
 
@@ -84,14 +85,29 @@ void loop()
         Serial.println();
         Serial.println("Reading commands/latest...");
 
-        Docs.get(
-            aClient,
-            Firestore::Parent(FIREBASE_PROJECT),
-            "commands/latest",
-            GetDocumentOptions(),
-            processData,
-            "getCommand"
-        );
+        StructuredQuery query;
+query.from(CollectionSelector("commands", false));
+
+FieldFilter fieldFilter;
+Values::StringValue pendingValue("pending");
+Values::Value val(pendingValue);
+fieldFilter.field(FieldReference("status"))
+           .op(FieldFilterOperator::EQUAL)
+           .value(val);
+
+query.where(Filter(fieldFilter));
+query.limit(1);
+
+queryOptions.structuredQuery(query);
+
+Docs.runQuery(
+    aClient,
+    Firestore::Parent(FIREBASE_PROJECT),
+    "",
+    queryOptions,
+    processData,
+    "getCommand"
+);
     }
 
     processData(firestoreResult);
