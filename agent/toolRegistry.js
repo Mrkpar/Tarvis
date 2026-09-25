@@ -188,7 +188,16 @@ return runCommand(command, cwd);
 function getToolDefinitions(options = {}) {
   const { machine } = options;
 
-  let availableTools = Object.entries(tools);
+  const internalTools = new Set([
+    "create_task_state",
+    "get_task_state",
+    "list_task_states",
+    "update_task_state",
+  ]);
+
+  let availableTools = Object.entries(tools).filter(
+    ([name]) => !internalTools.has(name)
+  );
 
   if (machine === "local") {
     availableTools = availableTools.filter(([name]) => !name.startsWith("laptop_"));
