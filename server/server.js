@@ -322,63 +322,57 @@ app.post(
   }
 );
 
+/* ===== REMOTE GATE API ===== */
+
+async function createGateCommand(req, res, action) {
+  try {
+    const user = req.user;
+
+    const docRef = await db.collection("commands").add({
+      action,
+      status: "pending",
+      createdBy: user.uid,
+      createdAt:
+        require("firebase-admin/firestore")
+          .FieldValue.serverTimestamp(),
+    });
+
+    res.json({
+      success: true,
+      action,
+      commandId: docRef.id,
+    });
+  } catch (error) {
+    console.error(
+      `[REMOTE GATE ${action.toUpperCase()}]`,
+      error
+    );
+
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+  }
+}
+
 app.post(
-  "/remote/gate/open",
+  "/remote/gate",
   requireAuth,
   requirePermission("gate"),
   async (req, res) => {
-    try {
-      const user = req.user;
-
-      const docRef = await db.collection("commands").add({
-        action: "open",
-        status: "pending",
-        createdBy: user.uid,
-        createdAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
-      });
-
-      res.json({
-        success: true,
-        action: "open",
-        commandId: docRef.id,
-      });
-    } catch (error) {
-      console.error("[REMOTE GATE OPEN]", error);
-      res.status(500).json({
-        error: error.message,
-      });
-    }
+    await createGateCommand(req, res, "gate");
   }
 );
 
 app.post(
-  "/remote/gate/close",
+  "/remote/gate/partial",
   requireAuth,
   requirePermission("gate"),
   async (req, res) => {
-    try {
-      const user = req.user;
-
-      const docRef = await db.collection("commands").add({
-        action: "close",
-        status: "pending",
-        createdBy: user.uid,
-        createdAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
-      });
-
-      res.json({
-        success: true,
-        action: "close",
-        commandId: docRef.id,
-      });
-    } catch (error) {
-      console.error("[REMOTE GATE CLOSE]", error);
-      res.status(500).json({
-        error: error.message,
-      });
-    }
+    await createGateCommand(req, res, "partial");
   }
 );
+
 app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     const task = req.body.message;

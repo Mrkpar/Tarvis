@@ -1,5 +1,4 @@
-const API_BASE_URL = "https://raspberrypi.tail02e614.ts.net";
-﻿const chat = document.getElementById("chat");
+const chat = document.getElementById("chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
 
@@ -185,74 +184,183 @@ if (form && input && chat) {
 // Gate control
 // --------------------------------------------------
 
-const openGateButton =
-  document.getElementById("open-gate-button");
+const gateButton =
+  document.getElementById("gate-button");
 
-const closeGateButton =
-  document.getElementById("close-gate-button");
+const partialGateButton =
+  document.getElementById("partial-gate-button");
 
 const gateStatus =
   document.getElementById("gate-status");
 
+let gateCommandTimeout = null;
+let gateCommandUnsubscribe = null;
 
-async function sendGateCommand(command) {
 
-  gateStatus.textContent =
-    command === "open"
-      ? "Opening gate..."
-      : "Closing gate...";
+async function sendGateCommand(action) {
 
-  openGateButton.disabled = true;
-  closeGateButton.disabled = true;
+  if (!gateButton || !partialGateButton || !gateStatus) {
+    return;
+  }
+
+  if (gateCommandTimeout || gateCommandUnsubscribe) {
+    return;
+  }
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    gateStatus.textContent = "Not signed in.";
+    return;
+  }
+
+  const endpoint =
+    action === "partial"
+      ? `${API_BASE_URL}/remote/gate/partial`
+      : `${API_BASE_URL}/remote/gate`;
+
+  gateButton.disabled = true;
+  partialGateButton.disabled = true;
+
+  gateStatus.textContent = "Sending command...";
 
   try {
 
-    const user = auth.currentUser;
+    const token = await user.getIdToken();
 
-    if (!user) {
-      throw new Error("Not signed in.");
-    }
-
-    await db.collection("commands").add({
-      action: command,
-      status: "pending",
-      createdBy: user.uid,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
     });
 
+    const data = await response.json();
+
+    if (!response.ok || !data.success || !data.commandId) {
+      throw new Error(
+        data.error || "Gate command failed."
+      );
+    }
+
+    const commandId = data.commandId;
+
     gateStatus.textContent =
-      command === "open"
-        ? "Open command queued."
-        : "Close command queued.";
+      "Command queued. Waiting for HAL...";
+
+    const commandRef =
+      db.collection("commands").doc(commandId);
+
+    gateCommandUnsubscribe = commandRef.onSnapshot(
+      (snapshot) => {
+
+        if (!snapshot.exists) {
+          return;
+        }
+
+        const command = snapshot.data();
+
+        if (command.status === "processing") {
+          gateStatus.textContent =
+            "Processing command...";
+        }
+
+        if (command.status === "completed") {
+          gateStatus.textContent =
+            "Command completed.";
+
+          cleanupGateCommand();
+        }
+
+        if (command.status === "failed") {
+          gateStatus.textContent =
+            "Command failed.";
+
+          cleanupGateCommand();
+        }
+      },
+      (error) => {
+
+        console.error(
+          "Gate status listener error:",
+          error
+        );
+
+        gateStatus.textContent =
+          "Command sent. Status unavailable.";
+
+        cleanupGateCommand();
+      }
+    );
+
+    gateCommandTimeout = setTimeout(() => {
+
+      gateStatus.textContent =
+        "Command sent. Status unavailable.";
+
+      cleanupGateCommand();
+
+    }, 30000);
 
   } catch (error) {
 
-    console.error("Gate error:", error);
+    console.error(
+      "Gate command error:",
+      error
+    );
 
     gateStatus.textContent =
-      "Could not send gate command.";
+      error.message ||
+      "Gate command failed.";
 
-  } finally {
-
-    openGateButton.disabled = false;
-    closeGateButton.disabled = false;
-
+    cleanupGateCommand();
   }
 }
 
 
-if (openGateButton && closeGateButton && gateStatus) {
+function cleanupGateCommand() {
 
-  openGateButton.addEventListener("click", () => {
-    sendGateCommand("open");
-  });
+  if (gateCommandUnsubscribe) {
+    gateCommandUnsubscribe();
+    gateCommandUnsubscribe = null;
+  }
 
-  closeGateButton.addEventListener("click", () => {
-    sendGateCommand("close");
-  });
+  if (gateCommandTimeout) {
+    clearTimeout(gateCommandTimeout);
+    gateCommandTimeout = null;
+  }
 
+  if (gateButton) {
+    gateButton.disabled = false;
+  }
+
+  if (partialGateButton) {
+    partialGateButton.disabled = false;
+  }
 }
 
+
+if (
+  gateButton &&
+  partialGateButton &&
+  gateStatus
+) {
+
+  gateButton.addEventListener(
+    "click",
+    () => {
+      sendGateCommand("gate");
+    }
+  );
+
+  partialGateButton.addEventListener(
+    "click",
+    () => {
+      sendGateCommand("partial");
+    }
+  );
+}
 /* ===== GARDEN LIGHTS ===== */
 
 const lightStatus = document.getElementById("light-status");
@@ -402,8 +510,8 @@ function applyPermissionsToUI() {
   const chatNavButton = document.getElementById("chat-nav-button");
   const settingsNavButton = document.getElementById("settings-nav-button");
 
-  const openGateButton = document.getElementById("open-gate-button");
-  const closeGateButton = document.getElementById("close-gate-button");
+  const gateButton = document.getElementById("gate-button");
+  const partialGateButton = document.getElementById("partial-gate-button");
   const gateStatus = document.getElementById("gate-status");
 
   const lightButtons = document.querySelectorAll(".light-button");
@@ -454,3 +562,5 @@ auth.onAuthStateChanged((user) => {
     updateLightStatus();
   }
 });
+
+
