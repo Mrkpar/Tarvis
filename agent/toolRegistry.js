@@ -17,11 +17,14 @@ const fs = require("fs");
 const { listWorkspaces, resolveWorkspacePath } = require("./tools/workspace");
 const { gitStatus, gitDiff } = require("./tools/git");
 const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
+const codingWorker = require("./tools/codingWorker");
 
 const tools = {
   list_workspaces: {
     description: "List the approved project workspace roots Tarvis may access.",
-    execute: async () => listWorkspaces(),
+    execute: async () => codingWorker.enabled()
+      ? codingWorker.listWorkspaces()
+      : listWorkspaces(),
   },
 
   create_task_state: {
@@ -60,7 +63,9 @@ list_directory: {
 description:
 "List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\hatsa on the laptop.",
 execute: async ({ path }) => {
-return listDirectory(path);
+return codingWorker.enabled()
+        ? codingWorker.listDirectory(path)
+        : listDirectory(path);
 },
 },
 
@@ -68,7 +73,9 @@ read_file: {
 description:
 "Read a text file on the SHADOW PC only. Do NOT use this for files under C:\\Users\\hatsa on the laptop.",
 execute: async ({ path }) => {
-return readFile(path);
+return codingWorker.enabled()
+        ? codingWorker.readFile(path)
+        : readFile(path);
 },
 },
 
@@ -108,7 +115,9 @@ write_file: {
 description:
 "Create or completely replace a text file. Use edit_file for targeted changes to existing files.",
 execute: async ({ path, content }) => {
-return writeFile(path, content);
+return codingWorker.enabled()
+        ? codingWorker.writeFile(path, content)
+        : writeFile(path, content);
 },
 },
 
@@ -116,7 +125,11 @@ edit_file: {
 description:
 "Safely edit an existing text file by replacing one exact text block with another. The old text must exist exactly once. Use this for targeted code changes instead of rewriting the whole file.",
 execute: async ({ path, oldText, newText }) => {
-const safePath = resolveWorkspacePath(path);
+if (codingWorker.enabled()) {
+    return codingWorker.editFile(path, oldText, newText);
+  }
+
+  const safePath = resolveWorkspacePath(path);
 
   if (!fs.existsSync(safePath)) {
     throw new Error(`File does not exist: ${safePath}`);
@@ -139,7 +152,6 @@ const safePath = resolveWorkspacePath(path);
   }
 
   const newContent = content.replace(oldText, newText);
-
   fs.writeFileSync(safePath, newContent, "utf8");
 
   return {
@@ -163,7 +175,9 @@ run_command: {
 description:
 "Run a PowerShell command and return stdout, stderr and exit code.",
 execute: async ({ command, cwd }) => {
-return runCommand(command, cwd);
+return codingWorker.enabled()
+        ? codingWorker.runCommand(command, cwd)
+        : runCommand(command, cwd);
 },
 },
 
