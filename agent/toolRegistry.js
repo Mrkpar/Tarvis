@@ -14,7 +14,7 @@ const { runCommand } = require("./tools/terminal");
 const { getGardenStatus, controlGardenLights } = require("./tools/shelly");
 
 const fs = require("fs");
-const { listWorkspaces } = require("./tools/workspace");
+const { listWorkspaces, resolveWorkspacePath } = require("./tools/workspace");
 const { gitStatus, gitDiff } = require("./tools/git");
 const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 
@@ -116,11 +116,13 @@ edit_file: {
 description:
 "Safely edit an existing text file by replacing one exact text block with another. The old text must exist exactly once. Use this for targeted code changes instead of rewriting the whole file.",
 execute: async ({ path, oldText, newText }) => {
-if (!fs.existsSync(path)) {
-throw new Error(`File does not exist: ${path}`);
-}
+const safePath = resolveWorkspacePath(path);
 
-  const content = fs.readFileSync(path, "utf8");
+  if (!fs.existsSync(safePath)) {
+    throw new Error(`File does not exist: ${safePath}`);
+  }
+
+  const content = fs.readFileSync(safePath, "utf8");
 
   const occurrences = content.split(oldText).length - 1;
 
@@ -138,11 +140,11 @@ throw new Error(`File does not exist: ${path}`);
 
   const newContent = content.replace(oldText, newText);
 
-  fs.writeFileSync(path, newContent, "utf8");
+  fs.writeFileSync(safePath, newContent, "utf8");
 
   return {
     success: true,
-    path,
+    path: safePath,
     message: "File edited successfully.",
   };
 },
