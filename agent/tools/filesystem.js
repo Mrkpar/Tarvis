@@ -1,23 +1,9 @@
 const fs = require("fs");
 const path = require("path");
-
-const ALLOWED_ROOTS = [
-  path.resolve("C:\\code"),
-  path.resolve("C:\\Users\\User"),
-];
+const { resolveWorkspacePath } = require("./workspace");
 
 function resolveSafe(targetPath) {
-  const resolved = path.resolve(targetPath);
-
-  const allowed = ALLOWED_ROOTS.some(
-    (root) => resolved === root || resolved.startsWith(root + path.sep),
-  );
-
-  if (!allowed) {
-    throw new Error(`Access denied. Tarvis cannot access: ${resolved}`);
-  }
-
-  return resolved;
+  return resolveWorkspacePath(targetPath);
 }
 
 function listDirectory(directoryPath) {
@@ -41,6 +27,10 @@ function readFile(filePath) {
     throw new Error(`File does not exist: ${target}`);
   }
 
+  if (fs.statSync(target).isDirectory()) {
+    throw new Error(`Path is a directory, not a file: ${target}`);
+  }
+
   return fs.readFileSync(target, "utf8");
 }
 
@@ -53,7 +43,11 @@ function writeFile(filePath, content) {
 
   fs.writeFileSync(target, content, "utf8");
 
-  return `File written successfully: ${target}`;
+  return {
+    success: true,
+    path: target,
+    message: "File written successfully.",
+  };
 }
 
 function searchFiles(directoryPath, searchTerm) {
@@ -69,7 +63,9 @@ function searchFiles(directoryPath, searchTerm) {
       if (
         entry.name === "node_modules" ||
         entry.name === ".git" ||
-        entry.name === "__pycache__"
+        entry.name === "__pycache__" ||
+        entry.name === ".idea" ||
+        entry.name === ".gradle"
       ) {
         continue;
       }
@@ -84,7 +80,7 @@ function searchFiles(directoryPath, searchTerm) {
       try {
         const content = fs.readFileSync(fullPath, "utf8");
 
-        if (content.toLowerCase().includes(searchTerm.toLowerCase())) {
+        if (content.toLowerCase().includes(String(searchTerm).toLowerCase())) {
           results.push(fullPath);
         }
       } catch {

@@ -3,6 +3,11 @@ const {
   getToolDefinitions,
   executeTool,
 } = require("./toolRegistry");
+const {
+  createTask,
+  loadTask,
+  updateTask,
+} = require("./taskStore");
 
 const host =
   process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
@@ -51,6 +56,30 @@ async function runAgent(task, options = {}) {
 
   const maxSteps = Math.min(requestedMaxSteps || defaultMaxSteps, 100);
 
+  function inferWorkspace(taskText) {
+    const explicit = taskText.match(/C:\\(?:code|Users\\hatsa)\\[^\\s"'\`]+/i);
+    if (explicit) {
+      const value = explicit[0].replace(/[.,;:)]+$/, "");
+      if (value.toLowerCase().startsWith("c:\\code\\")) {
+        const parts = value.split("\\");
+        return parts.slice(0, 4).join("\\");
+      }
+      return value;
+    }
+    return "C:\\code\\Tarvis";
+  }
+
+  let persistentTask = null;
+  try {
+    persistentTask = options.taskId
+      ? loadTask(options.taskId)
+      : createTask(task, { workspace: inferWorkspace(task), maxSteps });
+
+    console.log("[AGENT] Persistent task:", persistentTask.id);
+  } catch (error) {
+    console.warn("[AGENT] Persistent task state unavailable:", error.message);
+  }
+
   let developmentChangedFile = false;
   let developmentVerified = false;
   const developmentReadFiles = new Set();
@@ -68,6 +97,20 @@ async function runAgent(task, options = {}) {
   let selfDevelopmentLaptopAccessDenied = 0;
 let selfDevelopmentFixEditRequired = false;
 let selfDevelopmentExternalInvestigationComplete = false;
+
+  if (persistentTask) {
+    for (const file of persistentTask.inspectedFiles || []) {
+      developmentReadFiles.add(file);
+    }
+
+    for (const file of persistentTask.changedFiles || []) {
+      selfDevelopmentChangedFiles.add(file);
+    }
+
+    if (persistentTask.status === "paused" && persistentTask.lastError) {
+      console.log("[AGENT] Resuming persisted task:", persistentTask.lastError);
+    }
+  }
 
   const selfDevelopmentCoreFiles = [
     "C:\\code\\Tarvis\\package.json",
@@ -546,6 +589,21 @@ is a good reason.
   }
 
   for (let step = 1; step <= maxSteps; step++) {
+    if (persistentTask) {
+      persistentTask = updateTask(persistentTask.id, {
+        status: "running",
+        step,
+        phase: getTaskPhase(),
+        changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
+        inspectedFiles: Array.from(developmentReadFiles),
+        lastAction: "model_step",
+      });
+    }
     console.log(`\n[AGENT] Step ${step}/${maxSteps}`);
     console.log(`[AGENT] Asking Qwen to decide the next action...`);
 
@@ -1848,6 +1906,21 @@ if (
 
             console.log(`[AGENT] Tool completed: ${name}`);
 
+            if (persistentTask) {
+              persistentTask = updateTask(persistentTask.id, {
+                phase: getTaskPhase(),
+                changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
+                inspectedFiles: Array.from(developmentReadFiles),
+                lastAction: name,
+                lastError: null,
+              });
+            }
+
             messages.push({
               role: "tool",
               content:
@@ -1881,6 +1954,14 @@ if (
               developmentVerified = false;
             }
 
+
+            if (persistentTask) {
+              persistentTask = updateTask(persistentTask.id, {
+                phase: getTaskPhase(),
+                lastAction: name,
+                lastError: error.message,
+              });
+            }
 
             messages.push({
               role: "tool",
@@ -2073,6 +2154,23 @@ if (
       }
 
       console.log(`[AGENT] No more tools required.`);
+
+      if (persistentTask) {
+        persistentTask = updateTask(persistentTask.id, {
+          status: "completed",
+          phase: getTaskPhase(),
+          changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
+          inspectedFiles: Array.from(developmentReadFiles),
+          lastAction: "completed",
+          lastError: null,
+        });
+      }
+
       return assistantMessage.content;
     } catch (error) {
       console.error(`[AGENT] Qwen error:`, error);
