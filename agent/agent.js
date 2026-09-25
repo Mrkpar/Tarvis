@@ -2130,6 +2130,18 @@ if (
       }
 
       console.log(`[AGENT] No more tools required.`);
+
+      if (persistentTask) {
+        persistentTask = updateTask(persistentTask.id, {
+          status: "completed",
+          phase: getTaskPhase(),
+          changedFiles: Array.from(selfDevelopmentChangedFiles),
+          inspectedFiles: Array.from(developmentReadFiles),
+          lastAction: "completed",
+          lastError: null,
+        });
+      }
+
       return assistantMessage.content;
     } catch (error) {
       console.error(`[AGENT] Qwen error:`, error);
