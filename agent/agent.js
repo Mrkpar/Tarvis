@@ -594,7 +594,12 @@ is a good reason.
         status: "running",
         step,
         phase: getTaskPhase(),
-        changedFiles: Array.from(selfDevelopmentChangedFiles),
+        changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
         inspectedFiles: Array.from(developmentReadFiles),
         lastAction: "model_step",
       });
@@ -1904,7 +1909,12 @@ if (
             if (persistentTask) {
               persistentTask = updateTask(persistentTask.id, {
                 phase: getTaskPhase(),
-                changedFiles: Array.from(selfDevelopmentChangedFiles),
+                changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
                 inspectedFiles: Array.from(developmentReadFiles),
                 lastAction: name,
                 lastError: null,
@@ -2149,7 +2159,12 @@ if (
         persistentTask = updateTask(persistentTask.id, {
           status: "completed",
           phase: getTaskPhase(),
-          changedFiles: Array.from(selfDevelopmentChangedFiles),
+          changedFiles: [
+          ...Array.from(selfDevelopmentChangedFiles),
+          ...(developmentChangedFile && developmentTargetFile
+            ? [developmentTargetFile]
+            : []),
+        ],
           inspectedFiles: Array.from(developmentReadFiles),
           lastAction: "completed",
           lastError: null,
