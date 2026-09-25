@@ -98,6 +98,20 @@ async function runAgent(task, options = {}) {
 let selfDevelopmentFixEditRequired = false;
 let selfDevelopmentExternalInvestigationComplete = false;
 
+  if (persistentTask) {
+    for (const file of persistentTask.inspectedFiles || []) {
+      developmentReadFiles.add(file);
+    }
+
+    for (const file of persistentTask.changedFiles || []) {
+      selfDevelopmentChangedFiles.add(file);
+    }
+
+    if (persistentTask.status === "paused" && persistentTask.lastError) {
+      console.log("[AGENT] Resuming persisted task:", persistentTask.lastError);
+    }
+  }
+
   const selfDevelopmentCoreFiles = [
     "C:\\code\\Tarvis\\package.json",
     "C:\\code\\Tarvis\\server\\server.js",
