@@ -7,6 +7,10 @@ const {
   askTarvisStream,
   askTarvisAgent,
 } = require("../ai/tarvis");
+const {
+  listTasks,
+  loadTask,
+} = require("../agent/taskStore");
 
 const {
   loadSettings,
@@ -223,8 +227,20 @@ app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res
       pattern.test(normalizedQuestion)
     );
 
+    const codingPatterns = [
+      /\b(fix|debug|implement|refactor|rewrite|modify|change|update|create|remove|delete)\b.*\b(code|project|app|application|file|function|bug|feature|component)\b/i,
+      /\b(code|project|repository|repo|source code|source|typescript|javascript|java|kotlin|python|react|node|npm|maven|gradle)\b/i,
+      /\b(run|write|add)\b.*\b(test|tests|build|compile)\b/i,
+      /(?:C:\\code\\|C:\\/code\\|\.tsx?\b|\.java\b|\.kt\b|package\.json\b|pom\.xml\b)/i,
+    ];
+
+    const requiresCodingAgent = codingPatterns.some((pattern) =>
+      pattern.test(question)
+    );
+
     const requiresAgent =
       requiresSelfDevelopment ||
+      requiresCodingAgent ||
       actionPatterns.some((pattern) =>
         pattern.test(normalizedQuestion)
       );
@@ -372,6 +388,42 @@ app.post(
     await createGateCommand(req, res, "partial");
   }
 );
+
+app.get("/agent/tasks", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    res.json({ tasks: listTasks() });
+  } catch (error) {
+    console.error("[AGENT TASKS]", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/agent/tasks/:taskId", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    res.json({ task: loadTask(req.params.taskId) });
+  } catch (error) {
+    console.error("[AGENT TASK]", error);
+    res.status(404).json({ error: error.message });
+  }
+});
+
+app.post("/agent/tasks/:taskId/resume", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    const task = loadTask(req.params.taskId);
+    const response = await askTarvisAgent(task.task, {
+      taskId: task.id,
+      maxSteps: task.maxSteps || undefined,
+    });
+
+    res.json({
+      taskId: task.id,
+      response,
+    });
+  } catch (error) {
+    console.error("[AGENT TASK RESUME]", error);
+    res.status(500).json({ error: error.message });
+  }
+});
 
 app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
