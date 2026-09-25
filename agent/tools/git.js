@@ -1,11 +1,16 @@
 const { runCommand } = require("./terminal");
+const codingWorker = require("./codingWorker");
 
 async function gitStatus(cwd) {
-  return runCommand("git status --short --branch", cwd);
+  return codingWorker.enabled()
+    ? codingWorker.gitStatus(cwd)
+    : runCommand("git status --short --branch", cwd);
 }
 
 async function gitDiff(cwd) {
-  return runCommand("git diff --stat; git diff --", cwd);
+  return codingWorker.enabled()
+    ? codingWorker.gitDiff(cwd)
+    : runCommand("git diff --stat; git diff --", cwd);
 }
 
 module.exports = {
