@@ -3,6 +3,11 @@ const {
   getToolDefinitions,
   executeTool,
 } = require("./toolRegistry");
+const {
+  createTask,
+  loadTask,
+  updateTask,
+} = require("./taskStore");
 
 const host =
   process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
@@ -50,6 +55,30 @@ async function runAgent(task, options = {}) {
     20;
 
   const maxSteps = Math.min(requestedMaxSteps || defaultMaxSteps, 100);
+
+  function inferWorkspace(taskText) {
+    const explicit = taskText.match(/C:\\(?:code|Users\\hatsa)\\[^\\s"'\`]+/i);
+    if (explicit) {
+      const value = explicit[0].replace(/[.,;:)]+$/, "");
+      if (value.toLowerCase().startsWith("c:\\code\\")) {
+        const parts = value.split("\\");
+        return parts.slice(0, 4).join("\\");
+      }
+      return value;
+    }
+    return "C:\\code\\Tarvis";
+  }
+
+  let persistentTask = null;
+  try {
+    persistentTask = options.taskId
+      ? loadTask(options.taskId)
+      : createTask(task, { workspace: inferWorkspace(task), maxSteps });
+
+    console.log("[AGENT] Persistent task:", persistentTask.id);
+  } catch (error) {
+    console.warn("[AGENT] Persistent task state unavailable:", error.message);
+  }
 
   let developmentChangedFile = false;
   let developmentVerified = false;
@@ -546,6 +575,16 @@ is a good reason.
   }
 
   for (let step = 1; step <= maxSteps; step++) {
+    if (persistentTask) {
+      persistentTask = updateTask(persistentTask.id, {
+        status: "running",
+        step,
+        phase: getTaskPhase(),
+        changedFiles: Array.from(selfDevelopmentChangedFiles),
+        inspectedFiles: Array.from(developmentReadFiles),
+        lastAction: "model_step",
+      });
+    }
     console.log(`\n[AGENT] Step ${step}/${maxSteps}`);
     console.log(`[AGENT] Asking Qwen to decide the next action...`);
 
@@ -1848,6 +1887,16 @@ if (
 
             console.log(`[AGENT] Tool completed: ${name}`);
 
+            if (persistentTask) {
+              persistentTask = updateTask(persistentTask.id, {
+                phase: getTaskPhase(),
+                changedFiles: Array.from(selfDevelopmentChangedFiles),
+                inspectedFiles: Array.from(developmentReadFiles),
+                lastAction: name,
+                lastError: null,
+              });
+            }
+
             messages.push({
               role: "tool",
               content:
@@ -1881,6 +1930,14 @@ if (
               developmentVerified = false;
             }
 
+
+            if (persistentTask) {
+              persistentTask = updateTask(persistentTask.id, {
+                phase: getTaskPhase(),
+                lastAction: name,
+                lastError: error.message,
+              });
+            }
 
             messages.push({
               role: "tool",
