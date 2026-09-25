@@ -1,30 +1,26 @@
 const { exec } = require("child_process");
+const { resolveWorkspacePath } = require("./workspace");
 
 function runCommand(command, cwd = "C:\\code\\Tarvis") {
-  return new Promise((resolve, reject) => {
+  const safeCwd = resolveWorkspacePath(cwd);
+
+  return new Promise((resolve) => {
     exec(
       command,
       {
-        cwd,
+        cwd: safeCwd,
         shell: "powershell.exe",
         timeout: 120000,
         maxBuffer: 10 * 1024 * 1024,
       },
       (error, stdout, stderr) => {
-        const result = {
+        resolve({
           command,
-          cwd,
+          cwd: safeCwd,
           exitCode: error ? error.code : 0,
           stdout,
           stderr,
-        };
-
-        if (error) {
-          resolve(result);
-          return;
-        }
-
-        resolve(result);
+        });
       }
     );
   });
