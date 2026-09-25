@@ -44,3 +44,19 @@ The agent is responsible for interpreting user commands, executing tasks, and pr
 ## Verification
 
 After running Tarvis, ensure that it is functioning as expected by testing its capabilities and verifying its output.
+
+## Autonomous coding worker
+
+Tarvis can run coding tasks against an approved workspace without requiring source files to be pasted into chat.
+
+The always-on Tarvis server can delegate filesystem, Git, test, build, and command operations to `worker/codingWorker.js` on the development machine.
+
+Configure:
+
+- `TARVIS_CODING_WORKER_URL`
+- `TARVIS_CODING_WORKER_TOKEN`
+- `TARVIS_WORKSPACE_ROOTS`
+
+The worker enforces the approved workspace roots and requires the bearer token when one is configured.
+
+Long-running tasks are persisted under `data/agent-tasks/` and can be resumed through the agent task API.
