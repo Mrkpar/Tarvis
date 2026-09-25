@@ -14,8 +14,48 @@ const { runCommand } = require("./tools/terminal");
 const { getGardenStatus, controlGardenLights } = require("./tools/shelly");
 
 const fs = require("fs");
+const { listWorkspaces } = require("./tools/workspace");
+const { gitStatus, gitDiff } = require("./tools/git");
+const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 
 const tools = {
+  list_workspaces: {
+    description: "List the approved project workspace roots Tarvis may access.",
+    execute: async () => listWorkspaces(),
+  },
+
+  create_task_state: {
+    description: "Create persistent state for a long-running coding task.",
+    execute: async ({ task, workspace, maxSteps }) =>
+      createTask(task, { workspace, maxSteps }),
+  },
+
+  get_task_state: {
+    description: "Load persistent state for a Tarvis coding task.",
+    execute: async ({ taskId }) => loadTask(taskId),
+  },
+
+  list_task_states: {
+    description: "List recent persistent Tarvis coding tasks.",
+    execute: async () => listTasks(),
+  },
+
+  update_task_state: {
+    description: "Update persistent state for a Tarvis coding task.",
+    execute: async ({ taskId, patch }) => updateTask(taskId, patch),
+  },
+
+  git_status: {
+    description: "Show Git status for the current project workspace.",
+    execute: async ({ cwd }) => gitStatus(cwd),
+  },
+
+  git_diff: {
+    description: "Show the current Git diff for the current project workspace.",
+    execute: async ({ cwd }) => gitDiff(cwd),
+  },
+
+
 list_directory: {
 description:
 "List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\hatsa on the laptop.",
@@ -174,6 +214,30 @@ function getToolDefinitions(options = {}) {
 
 function getParameters(name) {
 switch (name) {
+case "create_task_state":
+  return {
+    task: { type: "string", description: "Original user task." },
+    workspace: { type: "string", description: "Approved project workspace path." },
+    maxSteps: { type: "integer", description: "Optional maximum agent steps." },
+  };
+
+case "get_task_state":
+case "list_task_states":
+  return name === "get_task_state"
+    ? { taskId: { type: "string", description: "Persistent task ID." } }
+    : {};
+
+case "update_task_state":
+  return {
+    taskId: { type: "string", description: "Persistent task ID." },
+    patch: { type: "object", description: "Fields to update in the task state." },
+  };
+
+case "git_status":
+case "git_diff":
+  return {
+    cwd: { type: "string", description: "Approved project workspace path." },
+  };
 case "list_directory":
 return {
 path: {
@@ -307,6 +371,18 @@ default:
 
 function getRequired(name) {
 switch (name) {
+case "create_task_state":
+  return ["task"];
+
+case "get_task_state":
+  return ["taskId"];
+
+case "update_task_state":
+  return ["taskId", "patch"];
+
+case "git_status":
+case "git_diff":
+  return ["cwd"];
 case "list_directory":
 case "read_file":
 case "laptop_list_directory":
