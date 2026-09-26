@@ -1,7 +1,7 @@
 const { Ollama } = require("ollama");
 const {
   getToolDefinitions,
-  executeTool,
+  executeTool: executeRegisteredTool,
 } = require("./toolRegistry");
 const {
   createTask,
@@ -15,6 +15,21 @@ const host =
 const ollama = new Ollama({ host });
 
 const MODEL = "qwen3:8b";
+
+const LEGACY_LAPTOP_TOOL_MAP = {
+  laptop_list_directory: "list_directory",
+  laptop_read_file: "read_file",
+  laptop_search_files: "search_files",
+  laptop_edit_file: "edit_file",
+};
+
+async function executeAgentTool(name, args) {
+  const routedName = LEGACY_LAPTOP_TOOL_MAP[name] || name;
+  if (routedName !== name) {
+    console.log(`[AGENT] Redirecting legacy ${name} -> ${routedName}`);
+  }
+  return executeRegisteredTool(routedName, args);
+}
 
 async function runAgent(task, options = {}) {
   const isInvestigation =
@@ -66,7 +81,7 @@ async function runAgent(task, options = {}) {
       }
       return value;
     }
-    return "C:\\code\\Tarvis";
+    return "C:\\code";
   }
 
   let persistentTask = null;
@@ -218,7 +233,8 @@ how the user could accomplish it.
 IMPORTANT BEHAVIOR:
 
 1. Inspect before changing.
-2. Search for relevant code instead of guessing.
+2. For coding tasks, start by discovering the approved workspace/project with list_workspaces and list_directory. Do not guess a user's Windows profile, OneDrive, laptop, or historical project path.
+3. Search for relevant code instead of guessing.
 3. Read the relevant files.
 4. Make the smallest sensible changes.
 5. Run tests or commands after making changes.
@@ -366,19 +382,11 @@ is a good reason.
     },
   ];
 
-  let toolMachine;
-
-  if (developmentTargetFile) {
-    if (developmentTargetFile.startsWith("C:\\code\\Tarvis\\")) {
-      toolMachine = "local";
-    } else if (developmentTargetFile.startsWith("C:\\Users\\hatsa\\")) {
-      toolMachine = "laptop";
-    }
-  }
-
-  let tools = getToolDefinitions(
-    toolMachine ? { machine: toolMachine } : {}
-  );
+  // Coding projects are owned by the approved coding workspace and are accessed
+  // through Cody when TARVIS_CODING_WORKER_URL is configured. The legacy
+  // laptop tool surface is never exposed to the model.
+  const toolMachine = "local";
+  let tools = getToolDefinitions({ machine: toolMachine });
 
   // ============================================================
   // SELF-DEVELOPMENT TOOL FILTER
@@ -1343,7 +1351,7 @@ console.log(
               }
             }
 
-            const result = await executeTool(name, args);
+            const result = await executeAgentTool(name, args);
 
 if (isSelfDevelopment) {
   const isLaptopInvestigationTool =
@@ -1479,7 +1487,7 @@ if (
             defaultValue
           );
 
-          const editResult = await executeTool("laptop_edit_file", {
+          const editResult = await executeAgentTool("laptop_edit_file", {
             path: developmentTargetFile,
             oldText,
             newText
@@ -1490,7 +1498,7 @@ if (
             editResult
           );
 
-          const verificationResult = await executeTool(
+          const verificationResult = await executeAgentTool(
             "laptop_read_file",
             { path: developmentTargetFile }
           );
@@ -1599,7 +1607,7 @@ if (
 
       console.log("[AGENT] Performing deterministic text replacement.");
 
-      const editResult = await executeTool("laptop_edit_file", {
+      const editResult = await executeAgentTool("laptop_edit_file", {
         path: developmentTargetFile,
         oldText,
         newText
@@ -1610,7 +1618,7 @@ if (
         editResult
       );
 
-      const verificationResult = await executeTool("laptop_read_file", {
+      const verificationResult = await executeAgentTool("laptop_read_file", {
         path: developmentTargetFile
       });
 
@@ -1723,7 +1731,7 @@ if (
                       "[AGENT] Performing deterministic function-parameter edit."
                     );
 
-                    const editResult = await executeTool("laptop_edit_file", {
+                    const editResult = await executeAgentTool("laptop_edit_file", {
                       path: developmentTargetFile,
                       oldText,
                       newText
@@ -1741,7 +1749,7 @@ if (
 
                   console.log("[AGENT] Verifying deterministic edit...");
 
-                  const verificationResult = await executeTool("laptop_read_file", {
+                  const verificationResult = await executeAgentTool("laptop_read_file", {
                     path: developmentTargetFile
                   });
 
