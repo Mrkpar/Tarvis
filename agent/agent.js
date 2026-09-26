@@ -16,6 +16,9 @@ const ollama = new Ollama({ host });
 
 const MODEL = "qwen3:8b";
 
+const AUTO_CONTINUE_MAX_RUNS = 20;
+const MAX_NO_PROGRESS_RUNS = 3;
+
 const LEGACY_LAPTOP_TOOL_MAP = {
   laptop_list_directory: "list_directory",
   laptop_read_file: "read_file",
@@ -125,6 +128,32 @@ let selfDevelopmentExternalInvestigationComplete = false;
     if (persistentTask.status === "paused" && persistentTask.lastError) {
       console.log("[AGENT] Resuming persisted task:", persistentTask.lastError);
     }
+  }
+
+  const runNumber = (persistentTask?.autoContinueRuns || 0) + 1;
+  const runStartProgressSignature = persistentTask
+    ? JSON.stringify({
+        phase: persistentTask.phase || null,
+        changedFiles: persistentTask.changedFiles || [],
+        inspectedFiles: persistentTask.inspectedFiles || [],
+        lastAction: persistentTask.lastAction || null,
+        lastError: persistentTask.lastError || null,
+      })
+    : null;
+
+  function getCurrentProgressSignature() {
+    return JSON.stringify({
+      phase: getTaskPhase(),
+      changedFiles: [
+        ...Array.from(selfDevelopmentChangedFiles),
+        ...(developmentChangedFile && developmentTargetFile
+          ? [developmentTargetFile]
+          : []),
+      ].sort(),
+      inspectedFiles: Array.from(developmentReadFiles).sort(),
+      lastAction: persistentTask?.lastAction || null,
+      lastError: persistentTask?.lastError || null,
+    });
   }
 
   const selfDevelopmentCoreFiles = [
@@ -570,7 +599,9 @@ is a good reason.
       'This is the original user task. It is authoritative and MUST remain your focus:\n' +
       task + '\n\n' +
       'Current agent state:\n' +
+      '- Run: ' + runNumber + '\n' +
       '- Step: ' + step + '/' + maxSteps + '\n' +
+      '- Total steps across runs: ' + (persistentTask?.totalSteps || step) + '\n' +
       '- Development task: ' + (isDevelopment ? 'yes' : 'no') + '\n' +
       '- Self-development task: ' + (isSelfDevelopment ? 'yes' : 'no') + '\n' +
       '- Investigation task: ' + (isInvestigation ? 'yes' : 'no') + '\n' +
@@ -600,7 +631,9 @@ is a good reason.
     if (persistentTask) {
       persistentTask = updateTask(persistentTask.id, {
         status: "running",
+        run: runNumber,
         step,
+        totalSteps: (persistentTask.totalSteps || 0) + 1,
         phase: getTaskPhase(),
         changedFiles: [
           ...Array.from(selfDevelopmentChangedFiles),
@@ -2185,6 +2218,94 @@ if (
 
       return `Tarvis encountered an error while reasoning: ${error.message}`;
     }
+  }
+
+  if (persistentTask) {
+    const progressSignature = getCurrentProgressSignature();
+    const madeProgress = progressSignature !== runStartProgressSignature;
+    const previousNoProgressRuns = persistentTask.consecutiveNoProgressRuns || 0;
+    const consecutiveNoProgressRuns = madeProgress
+      ? 0
+      : previousNoProgressRuns + 1;
+    const nextAutoContinueRuns = (persistentTask.autoContinueRuns || 0) + 1;
+
+    if (consecutiveNoProgressRuns >= MAX_NO_PROGRESS_RUNS) {
+      persistentTask = updateTask(persistentTask.id, {
+        status: "paused",
+        phase: getTaskPhase(),
+        run: runNumber,
+        autoContinueRuns: nextAutoContinueRuns,
+        consecutiveNoProgressRuns,
+        lastAction: "auto_continue_stopped_no_progress",
+        lastError:
+          "Agent reached the step limit without making meaningful progress across " +
+          consecutiveNoProgressRuns +
+          " consecutive runs.",
+      });
+
+      console.warn(
+        "[AGENT] Automatic continuation stopped: no meaningful progress."
+      );
+
+      return (
+        "Tarvis paused task " +
+        persistentTask.id +
+        " because the agent made no meaningful progress across " +
+        consecutiveNoProgressRuns +
+        " consecutive runs. The task state is preserved for review/resume."
+      );
+    }
+
+    if (nextAutoContinueRuns >= AUTO_CONTINUE_MAX_RUNS) {
+      persistentTask = updateTask(persistentTask.id, {
+        status: "paused",
+        phase: getTaskPhase(),
+        run: runNumber,
+        autoContinueRuns: nextAutoContinueRuns,
+        consecutiveNoProgressRuns,
+        lastAction: "auto_continue_stopped_run_limit",
+        lastError:
+          "Automatic continuation reached the safety limit of " +
+          AUTO_CONTINUE_MAX_RUNS +
+          " runs.",
+      });
+
+      console.warn(
+        "[AGENT] Automatic continuation stopped: run safety limit reached."
+      );
+
+      return (
+        "Tarvis paused task " +
+        persistentTask.id +
+        " after " +
+        AUTO_CONTINUE_MAX_RUNS +
+        " automatic agent runs. The task state is preserved for review/resume."
+      );
+    }
+
+    persistentTask = updateTask(persistentTask.id, {
+      status: "running",
+      phase: getTaskPhase(),
+      run: runNumber,
+      autoContinueRuns: nextAutoContinueRuns,
+      consecutiveNoProgressRuns,
+      lastAction: "auto_continue",
+      lastError: null,
+    });
+
+    console.log(
+      "[AGENT] Step limit reached. Automatically continuing task " +
+      persistentTask.id +
+      " in run " +
+      (nextAutoContinueRuns + 1) +
+      ". Progress made: " +
+      madeProgress
+    );
+
+    return runAgent(task, {
+      taskId: persistentTask.id,
+      maxSteps,
+    });
   }
 
   return "I reached my maximum number of agent steps before completing the task.";
