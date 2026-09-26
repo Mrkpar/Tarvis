@@ -232,7 +232,7 @@ app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res
       /\b(fix|debug|implement|refactor|rewrite|modify|change|update|create|remove|delete)\b.*\b(in|inside|for|on)\s+(my-life-rpg|tarvis|erp|the app|the project|the repo)\b/i,
       /\b(code|project|repository|repo|source code|source|typescript|javascript|java|kotlin|python|react|node|npm|maven|gradle)\b/i,
       /\b(run|write|add)\b.*\b(test|tests|build|compile)\b/i,
-      /(?:C:\\code\\|C:\\/code\\|\.tsx?\b|\.java\b|\.kt\b|package\.json\b|pom\.xml\b)/i,
+      /(?:C:\\code\\|C:\/code\/|\.tsx?\b|\.java\b|\.kt\b|package\.json\b|pom\.xml\b)/i,
     ];
 
     const requiresCodingAgent = codingPatterns.some((pattern) =>
