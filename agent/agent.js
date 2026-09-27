@@ -24,6 +24,8 @@ const CONTEXT_LIMIT = 26;
 const CONTEXT_KEEP = 10;
 const MAX_TOOL_RESULT_CHARS = 18000;
 
+const activeTaskControllers = new Map();
+
 const DEVELOPMENT_RE =
   /\b(add|change|modify|edit|update|fix|implement|create|remove|delete|refactor|rewrite|build|develop|code|coding)\b/i;
 const INVESTIGATION_RE =
@@ -274,6 +276,16 @@ async function runAgent(task, options = {}) {
   }
 
   const runNumber = (state.autoContinueRuns || 0) + 1;
+  const abortController = new AbortController();
+  if (taskId) activeTaskControllers.set(taskId, abortController);
+
+  function throwIfStopRequested() {
+    if (abortController.signal.aborted) {
+      const error = new Error("Cody task stopped by user.");
+      error.code = "CODY_STOPPED";
+      throw error;
+    }
+  }
   const allTools = getToolDefinitions({ machine: "local" });
   const messages = [
     {
@@ -400,7 +412,8 @@ async function runAgent(task, options = {}) {
   let lastAnswer = "";
   let runSteps = 0;
 
-  while (runSteps < runBudget && state.totalSteps < MAX_TOTAL_STEPS) {
+  try {
+    while (runSteps < runBudget && state.totalSteps < MAX_TOTAL_STEPS) {
     runSteps++;
     state.step = runSteps;
     state.totalSteps = (state.totalSteps || 0) + 1;
@@ -435,6 +448,7 @@ async function runAgent(task, options = {}) {
 
     let response;
     try {
+      throwIfStopRequested();
       response = await ollama.chat({
         model: MODEL,
         messages,
@@ -442,7 +456,15 @@ async function runAgent(task, options = {}) {
         think: THINK,
         options: mode === "investigation" ? { num_predict: 300 } : { num_predict: 700 },
       });
+      throwIfStopRequested();
     } catch (error) {
+      if (error.code === "CODY_STOPPED" || abortController.signal.aborted) {
+        state.lastError = "Stopped by user.";
+        await patch({ status: "paused", lastError: state.lastError, lastAction: "stopped_by_user", phase: state.phase });
+        await event("task_stopped", { message: "Cody stopped by user." });
+        await syncKeepAwake(false);
+        return "Cody stopped by user.";
+      }
       state.lastError = error.message;
       await patch({ status: "failed", lastError: error.message, phase: state.phase });
       await event("reasoning_failed", { error: error.message });
@@ -521,6 +543,7 @@ async function runAgent(task, options = {}) {
     }
 
     for (const toolCall of calls) {
+      throwIfStopRequested();
       const name = toolCall.function?.name;
       const args = normalizeArgs(toolCall.function?.arguments);
 
@@ -552,7 +575,9 @@ async function runAgent(task, options = {}) {
 
       if (result === undefined) {
         try {
-          result = await executeRegisteredTool(name, args);
+          throwIfStopRequested();
+          result = await executeRegisteredTool(name, args, { signal: abortController.signal });
+          throwIfStopRequested();
         } catch (error) {
           result = { error: error.message };
           state.lastError = error.message;
@@ -729,6 +754,17 @@ async function runAgent(task, options = {}) {
     });
   }
 
+  }
+  catch (error) {
+    if (error.code === "CODY_STOPPED" || abortController.signal.aborted) {
+      await patch({ status: "paused", lastError: "Stopped by user.", lastAction: "stopped_by_user" });
+      await event("task_stopped", { message: "Cody stopped by user." });
+      await syncKeepAwake(false);
+      return "Cody stopped by user.";
+    }
+    throw error;
+  }
+
   if (state.totalSteps >= MAX_TOTAL_STEPS) {
     return finish(
       "paused",
@@ -746,7 +782,29 @@ async function runAgent(task, options = {}) {
   });
   await event("auto_continue", { nextRun: (state.autoContinueRuns || 0) + 1 });
   await syncKeepAwake(false);
+  if (taskId) activeTaskControllers.delete(taskId);
   return runAgent(task, { taskId, maxSteps: runBudget, mode, workspace });
 }
 
-module.exports = { runAgent };
+function requestStop(taskId) {
+  const controller = activeTaskControllers.get(taskId);
+  if (!controller) return false;
+
+  controller.abort();
+
+  try {
+    const current = loadTask(taskId);
+    if (current.status === "running") {
+      updateTask(taskId, {
+        status: "stopping",
+        lastAction: "stop_requested",
+        lastError: "Stop requested by user."
+      });
+    }
+    appendTaskEvent(taskId, "stop_requested", { message: "Cody stop requested by user." });
+  } catch {}
+
+  return true;
+}
+
+module.exports = { runAgent, requestStop };
