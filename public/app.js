@@ -538,30 +538,157 @@ if (shadowAwakeButton) {
 
 const homeNavButton = document.getElementById("home-nav-button");
 const chatNavButton = document.getElementById("chat-nav-button");
+const codyLogNavButton = document.getElementById("cody-log-nav-button");
 const settingsNavButton = document.getElementById("settings-nav-button");
 
 const homeView = document.querySelector(".dashboard");
 const chatView = document.getElementById("chat-view");
+const codyLogView = document.getElementById("cody-log-view");
+const codyLog = document.getElementById("cody-log");
+const codyLogTaskTitle = document.getElementById("cody-log-task-title");
+const codyLogTaskStatus = document.getElementById("cody-log-task-status");
+const codyLogRefreshButton = document.getElementById("cody-log-refresh-button");
+let codyLogTimer = null;
+
+function stopCodyLogPolling() {
+  if (codyLogTimer) {
+    clearInterval(codyLogTimer);
+    codyLogTimer = null;
+  }
+}
+
+function renderCodyLog(task) {
+  if (!codyLog || !task) return;
+
+  codyLogTaskTitle.textContent = task.task || "Cody task";
+  codyLogTaskStatus.textContent =
+    String(task.status || "unknown").toUpperCase() +
+    " · " + (task.phase || "UNKNOWN") +
+    " · step " + (task.step || 0);
+
+  const events = Array.isArray(task.events) ? task.events : [];
+  codyLog.innerHTML = "";
+
+  if (!events.length) {
+    codyLog.innerHTML = '<div class="cody-log-empty">No Cody activity recorded yet.</div>';
+    return;
+  }
+
+  events.forEach((event) => {
+    const row = document.createElement("div");
+    row.className = "cody-log-entry cody-log-" + (event.type || "event");
+
+    const time = document.createElement("div");
+    time.className = "cody-log-time";
+    time.textContent = event.at ? new Date(event.at).toLocaleTimeString() : "";
+
+    const marker = document.createElement("div");
+    marker.className = "cody-log-marker";
+    marker.textContent =
+      event.type === "tool_failed" || event.type === "task_failed" ? "!" :
+      event.type === "tool_completed" || event.type === "task_completed" ? "✓" : "•";
+
+    const body = document.createElement("div");
+    body.className = "cody-log-body";
+
+    const title = document.createElement("div");
+    title.className = "cody-log-event-title";
+    title.textContent = String(event.type || "event").replace(/_/g, " ");
+
+    const detail = document.createElement("div");
+    detail.className = "cody-log-event-detail";
+    const details = [];
+    if (event.tool) details.push(event.tool);
+    if (event.path) details.push(event.path);
+    if (event.message) details.push(event.message);
+    if (event.reason) details.push(event.reason);
+    detail.textContent = details.join(" · ");
+
+    body.appendChild(title);
+    if (detail.textContent) body.appendChild(detail);
+    row.appendChild(time);
+    row.appendChild(marker);
+    row.appendChild(body);
+    codyLog.appendChild(row);
+  });
+
+  codyLog.scrollTop = codyLog.scrollHeight;
+}
+
+async function loadCodyLog() {
+  if (!codyLog || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/agent/tasks", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+
+    if (!response.ok) throw new Error(data.error || "Could not load Cody tasks.");
+
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    const task = tasks[0];
+
+    if (!task) {
+      codyLogTaskTitle.textContent = "No Cody task selected";
+      codyLogTaskStatus.textContent = "Waiting for activity...";
+      codyLog.innerHTML = '<div class="cody-log-empty">No Cody tasks have been recorded yet.</div>';
+      return;
+    }
+
+    renderCodyLog(task);
+  } catch (error) {
+    console.error("Cody log error:", error);
+    codyLogTaskStatus.textContent = "Unable to load Cody activity.";
+    codyLog.innerHTML = '<div class="cody-log-empty">Cody activity is temporarily unavailable.</div>';
+  }
+}
+
+function startCodyLogPolling() {
+  stopCodyLogPolling();
+  loadCodyLog();
+  codyLogTimer = setInterval(loadCodyLog, 2000);
+}
 
 function showHome() {
+  stopCodyLogPolling();
   if (homeView) homeView.style.display = "block";
   if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.add("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.remove("active");
 }
 
 function showChat() {
+  stopCodyLogPolling();
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "block";
+  if (codyLogView) codyLogView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.add("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.remove("active");
 
   const messageInput = document.getElementById("message-input");
   if (messageInput) messageInput.focus();
+}
+
+function showCodyLog() {
+  if (homeView) homeView.style.display = "none";
+  if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "flex";
+
+  if (homeNavButton) homeNavButton.classList.remove("active");
+  if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.add("active");
+  if (settingsNavButton) settingsNavButton.classList.remove("active");
+
+  startCodyLogPolling();
 }
 
 if (homeNavButton) {
@@ -570,6 +697,33 @@ if (homeNavButton) {
 
 if (chatNavButton) {
   chatNavButton.addEventListener("click", showChat);
+}
+
+if (codyLogNavButton) {
+  codyLogNavButton.addEventListener("click", showCodyLog);
+}
+
+if (codyLogRefreshButton) {
+  codyLogRefreshButton.addEventListener("click", loadCodyLog);
+}
+
+async function loadTarvisVersion() {
+  const versionElement = document.getElementById("sidebar-version");
+  const buildElement = document.getElementById("sidebar-build");
+  if (!versionElement || !buildElement) return;
+
+  try {
+    const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+    const headers = token ? { "Authorization": "Bearer " + token } : {};
+    const response = await fetch(API_BASE_URL + "/version", { headers });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Version lookup failed.");
+    versionElement.childNodes[0].textContent = "Tarvis " + data.version + " ";
+    buildElement.textContent = "build " + data.build;
+  } catch (error) {
+    console.warn("Tarvis version lookup failed:", error);
+    buildElement.textContent = "build unavailable";
+  }
 }
 
 
@@ -592,6 +746,11 @@ function applyPermissionsToUI() {
   /* CHAT */
   if (chatNavButton) {
     chatNavButton.style.display =
+      hasPermission("chat") ? "" : "none";
+  }
+
+  if (codyLogNavButton) {
+    codyLogNavButton.style.display =
       hasPermission("chat") ? "" : "none";
   }
 
@@ -640,6 +799,7 @@ auth.onAuthStateChanged((user) => {
   if (user) {
     updateLightStatus();
     updateShadowAwakeStatus();
+    loadTarvisVersion();
   }
 });
 

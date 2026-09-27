@@ -122,11 +122,21 @@
       Chat
     </button>
 
+    <button id="cody-log-nav-button" class="nav-button">
+      <span>&#9881;</span>
+      Cody Log
+    </button>
+
     <button id="settings-nav-button" class="nav-button">
       <span>&#9881;</span>
       Settings
     </button>
   </nav>
+
+  <div class="sidebar-version" id="sidebar-version">
+    Tarvis 1.0.0
+    <span id="sidebar-build">build checking...</span>
+  </div>
 
 </aside>
 
@@ -211,6 +221,27 @@
       <button type="submit">Send</button>
     </form>
 
+  </section>
+
+  <section id="cody-log-view" class="cody-log-view" style="display: none;">
+    <header class="topbar">
+      <div>
+        <div class="page-label">CODY</div>
+        <h1>Activity Log.</h1>
+      </div>
+      <div class="system-status">
+        <span class="status-dot"></span>
+        LIVE
+      </div>
+    </header>
+    <div class="cody-log-toolbar">
+      <div>
+        <div class="cody-log-title" id="cody-log-task-title">No Cody task selected</div>
+        <div class="cody-log-subtitle" id="cody-log-task-status">Waiting for activity...</div>
+      </div>
+      <button id="cody-log-refresh-button" class="cody-log-refresh" type="button">Refresh</button>
+    </div>
+    <div id="cody-log" class="cody-log" aria-live="polite"></div>
   </section>
 </main>
   </div>

@@ -1,4 +1,5 @@
 ﻿const express = require("express");
+const { execFileSync } = require("child_process");
 const { controlGardenLights } = require("../agent/tools/shelly");
 const { db } = require("./firebaseAdmin");
 const {
@@ -36,6 +37,25 @@ const {
 const codingWorker = require("../agent/tools/codingWorker");
 const app = express();
 const PORT = 3000;
+const PACKAGE_VERSION = require("../package.json").version;
+
+function getBuildSha() {
+  if (process.env.TARVIS_BUILD_SHA) {
+    return process.env.TARVIS_BUILD_SHA.slice(0, 7);
+  }
+
+  try {
+    return execFileSync(
+      "git",
+      ["rev-parse", "--short", "HEAD"],
+      { cwd: require("path").resolve(__dirname, "..") }
+    ).toString().trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+const BUILD_SHA = getBuildSha();
 
 const ALLOWED_ORIGIN = "https://tarvis-d3194.web.app";
 
@@ -447,6 +467,13 @@ app.get(
   }
 );
 
+app.get("/version", requireAuth, requirePermission("chat"), async (req, res) => {
+  res.json({
+    version: PACKAGE_VERSION,
+    build: BUILD_SHA,
+  });
+});
+
 app.get("/agent/tasks", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     res.json({ tasks: listTasks() });
@@ -461,6 +488,27 @@ app.get("/agent/tasks/:taskId", requireAuth, requirePermission("chat"), async (r
     res.json({ task: loadTask(req.params.taskId) });
   } catch (error) {
     console.error("[AGENT TASK]", error);
+    res.status(404).json({ error: error.message });
+  }
+});
+
+app.get("/agent/tasks/:taskId/events", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    const task = loadTask(req.params.taskId);
+    const since = Math.max(0, Number.parseInt(req.query.since || "0", 10) || 0);
+    const events = Array.isArray(task.events) ? task.events.slice(since) : [];
+
+    res.json({
+      taskId: task.id,
+      status: task.status,
+      phase: task.phase,
+      run: task.run,
+      step: task.step,
+      events,
+      nextIndex: since + events.length,
+    });
+  } catch (error) {
+    console.error("[AGENT TASK EVENTS]", error);
     res.status(404).json({ error: error.message });
   }
 });
