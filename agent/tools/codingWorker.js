@@ -63,8 +63,8 @@ const runCommand = (command, cwd) => request("/run-command", { command, cwd });
 const gitStatus = cwd => request("/git-status", { cwd });
 const gitDiff = cwd => request("/git-diff", { cwd });
 const listWorkspaces = () => request("/list-workspaces");
-const keepAwakeAcquire = () => request("/keep-awake/acquire");
-const keepAwakeRelease = () => request("/keep-awake/release");
+const keepAwakeAcquire = (source = "default") => request("/keep-awake/acquire", { source });
+const keepAwakeRelease = (source = "default") => request("/keep-awake/release", { source });
 const keepAwakeStatus = () => request("/keep-awake/status");
 
 module.exports = {
