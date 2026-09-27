@@ -38,6 +38,18 @@ service cloud.firestore {
     }
 
 
+    match /gateStatus/{documentId} {
+      allow read: if request.auth != null
+                  && hasPermission(request.auth.uid, "gate");
+
+      allow create, update: if request.auth != null
+                          && request.auth.uid == "8yN9q74MUXhDsXXkPbuAkpbHh2E2"
+                          && documentId == "current";
+
+      allow delete: if false;
+    }
+
+
     match /lightCommands/{commandId} {
 
       allow create: if request.auth != null
