@@ -15,6 +15,7 @@ const { reviewChanges, judgeInvestigation } = require("./codyReviewer");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
 const MODEL = process.env.TARVIS_CODY_MODEL || "qwen3:8b";
+const THINK = process.env.TARVIS_CODY_THINK !== "false";
 const ollama = new Ollama({ host });
 
 const RUN_STEPS = 32;
@@ -438,8 +439,8 @@ async function runAgent(task, options = {}) {
         model: MODEL,
         messages,
         tools: toolsForStep,
-        think: false,
-        options: mode === "investigation" ? { num_predict: 180 } : { num_predict: 500 },
+        think: THINK,
+        options: mode === "investigation" ? { num_predict: 300 } : { num_predict: 700 },
       });
     } catch (error) {
       state.lastError = error.message;
