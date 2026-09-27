@@ -12,7 +12,7 @@ function parseJson(text) {
   try { return JSON.parse(match[0]); } catch { return null; }
 }
 
-async function reviewChanges({ task, plan, diff, tests, changedFiles }) {
+async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFiles }) {
   try {
     const response = await ollama.chat({
       model: MODEL,
