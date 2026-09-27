@@ -18,6 +18,11 @@ const MODEL = "qwen3:8b";
 
 const MAX_NO_PROGRESS_RUNS = 3;
 
+const CONTEXT_COMPACTION_THRESHOLD = 28;
+const CONTEXT_KEEP_MESSAGES = 12;
+const CONTEXT_SUMMARY_MAX_CHARS = 7000;
+const CONTEXT_SUMMARY_INPUT_MAX_CHARS = 30000;
+
 const LEGACY_LAPTOP_TOOL_MAP = {
   laptop_list_directory: "list_directory",
   laptop_read_file: "read_file",
@@ -589,7 +594,150 @@ is a good reason.
     return isInvestigation ? "INVESTIGATE" : "GENERAL";
   }
 
+
+  function formatMessageForCompaction(message) {
+    if (!message) return "";
+
+    const role = message.role || "unknown";
+    const content = typeof message.content === "string"
+      ? message.content
+      : JSON.stringify(message.content || "");
+
+    const toolCalls = message.tool_calls
+      ? "\nTOOL_CALLS: " + JSON.stringify(message.tool_calls)
+      : "";
+
+    const clippedContent = content.length > 5000
+      ? content.slice(0, 5000) + "\n[message content clipped]"
+      : content;
+
+    return "ROLE: " + role + "\n" + clippedContent + toolCalls;
+  }
+
+  async function compactConversationContext(step) {
+    if (messages.length <= CONTEXT_COMPACTION_THRESHOLD) {
+      return false;
+    }
+
+    let keepFrom = Math.max(2, messages.length - CONTEXT_KEEP_MESSAGES);
+
+    while (
+      keepFrom > 2 &&
+      messages[keepFrom] &&
+      messages[keepFrom].role === "tool"
+    ) {
+      keepFrom--;
+    }
+
+    if (keepFrom <= 2) {
+      return false;
+    }
+
+    const history = messages
+      .slice(2, keepFrom)
+      .map(formatMessageForCompaction)
+      .join("\n\n");
+
+    const previousSummary = persistentTask?.contextSummary
+      ? "\n\nPREVIOUS COMPACTED SUMMARY:\n" + persistentTask.contextSummary
+      : "";
+
+    const boundedHistory =
+      history.length > CONTEXT_SUMMARY_INPUT_MAX_CHARS
+        ? history.slice(-CONTEXT_SUMMARY_INPUT_MAX_CHARS) +
+          "\n[older compaction input clipped]"
+        : history;
+
+    const summaryPrompt =
+      "You are maintaining compact memory for an autonomous coding agent. " +
+      "Summarize the older conversation history so the agent can continue the " +
+      "same task after context compaction. Preserve only actionable facts: " +
+      "the user's exact objective, discovered project/files, important code " +
+      "findings, edits already made, commands/tests and their results, errors, " +
+      "constraints, and unresolved next steps. Do not invent facts. Do not give " +
+      "new recommendations. Keep the summary under 6000 characters.\n\n" +
+      "ORIGINAL TASK:\n" + task +
+      previousSummary +
+      "\n\nOLDER AGENT HISTORY:\n" + boundedHistory;
+
+    try {
+      const summaryResponse = await ollama.chat({
+        model: MODEL,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Produce a concise factual continuation summary for another coding-agent run."
+          },
+          {
+            role: "user",
+            content: summaryPrompt
+          }
+        ],
+        think: false,
+        options: { num_predict: 700 },
+      });
+
+      const summary = String(summaryResponse.message?.content || "").trim();
+
+      if (!summary) {
+        throw new Error("Context compaction produced an empty summary.");
+      }
+
+      const clippedSummary =
+        summary.length > CONTEXT_SUMMARY_MAX_CHARS
+          ? summary.slice(0, CONTEXT_SUMMARY_MAX_CHARS) +
+            "\n[summary clipped]"
+          : summary;
+
+      messages.splice(
+        2,
+        keepFrom - 2,
+        {
+          role: "system",
+          content:
+            "COMPACTED CODING-AGENT HISTORY\n\n" +
+            "This summary replaces older tool conversation. " +
+            "Treat it as historical evidence, not as a replacement for reading " +
+            "the actual files when verification is required.\n\n" +
+            clippedSummary
+        }
+      );
+
+      if (persistentTask) {
+        persistentTask = updateTask(persistentTask.id, {
+          contextSummary: clippedSummary,
+          contextCompactions: (persistentTask.contextCompactions || 0) + 1,
+          compactedMessageCount:
+            (persistentTask.compactedMessageCount || 0) + (keepFrom - 2),
+          lastCompactedAt: new Date().toISOString(),
+          phase: getTaskPhase(),
+        });
+      }
+
+      console.log(
+        "[AGENT] Context compacted: " +
+        (keepFrom - 2) +
+        " older messages summarized; " +
+        messages.length +
+        " messages remain."
+      );
+
+      return true;
+    } catch (error) {
+      console.warn(
+        "[AGENT] Context compaction failed; retaining existing history:",
+        error.message
+      );
+      return false;
+    }
+  }
+
   function createPersistentTaskContext(step) {
+    const compactedSummary = persistentTask?.contextSummary
+      ? "\nCOMPACTED HISTORY SUMMARY:\n" + persistentTask.contextSummary + "\n"
+      : "";
+
     const inspectedFiles = developmentReadFiles.size > 0
       ? Array.from(developmentReadFiles).join(', ')
       : 'none';
@@ -619,6 +767,10 @@ is a good reason.
       '- Self-development next required core file: ' + (getMissingSelfDevelopmentCoreFile() || 'none') + '\n' +
       '- Laptop access-denied count: ' + selfDevelopmentLaptopAccessDenied + '\n' +
       '- Edit refresh required: ' + (developmentEditNeedsRefresh ? 'yes' : 'no') + '\n\n' +
+      '- Context compactions: ' + (persistentTask?.contextCompactions || 0) + '\n' +
+      '- Compacted messages: ' + (persistentTask?.compactedMessageCount || 0) + '\n' +
+      '- Last compaction: ' + (persistentTask?.lastCompactedAt || 'none') + '\n' +
+      compactedSummary +
       'IMPORTANT:\n' +
       'Do not replace, reinterpret, or invent the user task.\n' +
       'Do not switch to another project or unrelated task.\n' +
@@ -650,6 +802,8 @@ is a good reason.
     const startTime = Date.now();
 
     try {
+      await compactConversationContext(step);
+
       const persistentTaskContext = {
         role: "system",
         content: createPersistentTaskContext(step),
