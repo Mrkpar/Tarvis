@@ -2,6 +2,8 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
+const MAX_TASK_EVENTS = 200;
+
 const TASK_ROOT = path.resolve(
   process.env.TARVIS_TASK_ROOT || path.join(__dirname, "..", "data", "agent-tasks")
 );
@@ -45,6 +47,8 @@ function createTask(task, metadata = {}) {
     compactedMessageCount: 0,
     lastCompactedAt: null,
     controllerState: metadata.controllerState || {},
+    events: [],
+    lastEvent: null,
     workspace: metadata.workspace || null,
     changedFiles: [],
     inspectedFiles: [],
@@ -107,6 +111,26 @@ function listTasks() {
     );
 }
 
+function appendTaskEvent(taskId, type, data = {}) {
+  const current = loadTask(taskId);
+  const event = {
+    id: crypto.randomBytes(6).toString("hex"),
+    type,
+    at: new Date().toISOString(),
+    ...data,
+  };
+
+  const events = Array.isArray(current.events)
+    ? current.events.slice(-(MAX_TASK_EVENTS - 1))
+    : [];
+
+  return saveTask({
+    ...current,
+    events: [...events, event],
+    lastEvent: event,
+  });
+}
+
 function updateTask(taskId, patch) {
   const current = loadTask(taskId);
   return saveTask({
@@ -121,4 +145,5 @@ module.exports = {
   loadTask,
   listTasks,
   updateTask,
+  appendTaskEvent,
 };
