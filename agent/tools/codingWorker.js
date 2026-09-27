@@ -66,6 +66,58 @@ const listWorkspaces = () => request("/list-workspaces");
 const keepAwakeAcquire = (source = "default") => request("/keep-awake/acquire", { source });
 const keepAwakeRelease = (source = "default") => request("/keep-awake/release", { source });
 const keepAwakeStatus = () => request("/keep-awake/status");
+async function buildRepoMap(root, options = {}) {
+  const maxFiles = Number.isInteger(options.maxFiles) ? options.maxFiles : 250;
+  const maxFileChars = Number.isInteger(options.maxFileChars) ? options.maxFileChars : 12000;
+  const ignored = new Set(["node_modules", ".git", ".gradle", ".idea", "__pycache__", "dist", "build"]);
+  const files = [];
+  const symbols = [];
+
+  async function walk(dir) {
+    if (files.length >= maxFiles) return;
+    const result = await listDirectory(dir);
+    const entries = Array.isArray(result) ? result : (result.entries || result.result || []);
+    for (const entry of entries) {
+      if (files.length >= maxFiles) break;
+      const name = entry.name || "";
+      if (ignored.has(name)) continue;
+      const fullPath = entry.path || `${dir.replace(/[\\/]$/, "")}\\${name}`;
+      if (entry.type === "directory") {
+        await walk(fullPath);
+        continue;
+      }
+      const ext = name.toLowerCase().split(".").pop();
+      if (!["js","jsx","ts","tsx","json","md","mjs","cjs","py","java","kt","kts","go","rs","cs","cpp","h","hpp","css","html"].includes(ext)) continue;
+      files.push(fullPath);
+      try {
+        const raw = await readFile(fullPath);
+        const content = typeof raw === "string" ? raw : (raw.content || "");
+        const preview = content.slice(0, maxFileChars);
+        const found = [];
+        if (["js","jsx","ts","tsx","mjs","cjs"].includes(ext)) {
+          for (const m of preview.matchAll(/(?:export\\s+)?(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)|(?:export\\s+)?class\\s+([A-Za-z_$][\\w$]*)|(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:async\\s*)?\\(/g)) {
+            found.push(m[1] || m[2] || m[3]);
+          }
+        } else if (ext === "py") {
+          for (const m of preview.matchAll(/^\\s*(?:async\\s+)?def\\s+([A-Za-z_]\\w*)|^\\s*class\\s+([A-Za-z_]\\w*)/gm)) found.push(m[1] || m[2]);
+        } else if (ext === "java" || ext === "kt" || ext === "kts") {
+          for (const m of preview.matchAll(/(?:class|interface|object|fun)\\s+([A-Za-z_]\\w*)/g)) found.push(m[1]);
+        }
+        symbols.push({ path: fullPath, symbols: [...new Set(found)].slice(0, 40) });
+      } catch {
+        symbols.push({ path: fullPath, symbols: [] });
+      }
+    }
+  }
+
+  await walk(root);
+  return {
+    root,
+    fileCount: files.length,
+    truncated: files.length >= maxFiles,
+    files: symbols
+  };
+}
 
 module.exports = {
   enabled,
@@ -81,4 +133,5 @@ module.exports = {
   keepAwakeAcquire,
   keepAwakeRelease,
   keepAwakeStatus,
+  buildRepoMap,
 };
