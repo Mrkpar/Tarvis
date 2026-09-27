@@ -1,6 +1,30 @@
 const chat = document.getElementById("chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
+const stopCodyButton = document.getElementById("stop-cody-button");
+let activeChatAbortController = null;
+
+function setCodyStopVisible(visible) {
+  if (stopCodyButton) stopCodyButton.style.display = visible ? "inline-flex" : "none";
+}
+
+async function stopActiveCody() {
+  try {
+    if (!auth.currentUser) return;
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/agent/tasks/active/stop", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not stop Cody.");
+    if (activeChatAbortController) activeChatAbortController.abort();
+  } catch (error) {
+    console.error("Cody stop error:", error);
+  }
+}
+
+stopCodyButton?.addEventListener("click", stopActiveCody);
 
 
 // --------------------------------------------------
@@ -55,6 +79,8 @@ if (form && input && chat) {
     input.disabled = true;
 
     const tarvisMessage = addMessage("Tarvis", "Thinking...");
+    activeChatAbortController = new AbortController();
+    setCodyStopVisible(true);
     const textElement = tarvisMessage.querySelector(".message-text");
 
     let fullResponse = "";
@@ -72,6 +98,7 @@ if (form && input && chat) {
 
       const response = await fetch(`${API_BASE_URL}/chat/stream`, {
         method: "POST",
+        signal: activeChatAbortController.signal,
 
         headers: {
           "Content-Type": "application/json",
@@ -163,6 +190,11 @@ if (form && input && chat) {
 
     } catch (error) {
 
+      if (error.name === "AbortError") {
+        textElement.textContent = "Cody stopped.";
+        return;
+      }
+
       console.error("Tarvis streaming error:", error);
 
       if (fullResponse) {
@@ -173,6 +205,8 @@ if (form && input && chat) {
       }
 
     } finally {
+      activeChatAbortController = null;
+      setCodyStopVisible(false);
       input.disabled = false;
       input.focus();
     }
