@@ -121,6 +121,29 @@ let selfDevelopmentFixEditRequired = false;
 let selfDevelopmentExternalInvestigationComplete = false;
 
   if (persistentTask) {
+    const controllerState = persistentTask.controllerState || {};
+
+    developmentChangedFile = Boolean(controllerState.developmentChangedFile);
+    developmentVerified = Boolean(controllerState.developmentVerified);
+    developmentMustEdit = Boolean(controllerState.developmentMustEdit);
+    developmentTargetFile = controllerState.developmentTargetFile || developmentTargetFile;
+    // File contents are deliberately not persisted. A resumed task must
+    // re-read the actual file before relying on source text.
+    developmentLastReadContent = null;
+    developmentExpectedContent = null;
+    developmentEditNeedsRefresh = Boolean(controllerState.developmentEditNeedsRefresh);
+
+    selfDevelopmentTested = Boolean(controllerState.selfDevelopmentTested);
+    selfDevelopmentTestPassed = Boolean(controllerState.selfDevelopmentTestPassed);
+    selfDevelopmentTestFailed = Boolean(controllerState.selfDevelopmentTestFailed);
+    selfDevelopmentLaptopAccessDenied =
+      Number.isInteger(controllerState.selfDevelopmentLaptopAccessDenied)
+        ? controllerState.selfDevelopmentLaptopAccessDenied
+        : 0;
+    selfDevelopmentFixEditRequired = Boolean(controllerState.selfDevelopmentFixEditRequired);
+    selfDevelopmentExternalInvestigationComplete =
+      Boolean(controllerState.selfDevelopmentExternalInvestigationComplete);
+
     for (const file of persistentTask.inspectedFiles || []) {
       developmentReadFiles.add(file);
     }
@@ -144,6 +167,33 @@ let selfDevelopmentExternalInvestigationComplete = false;
         lastError: persistentTask.lastError || null,
       })
     : null;
+
+  function getControllerState() {
+    return {
+      developmentChangedFile,
+      developmentVerified,
+      developmentMustEdit,
+      developmentTargetFile,
+      developmentEditNeedsRefresh,
+      selfDevelopmentTested,
+      selfDevelopmentTestPassed,
+      selfDevelopmentTestFailed,
+      selfDevelopmentLaptopAccessDenied,
+      selfDevelopmentFixEditRequired,
+      selfDevelopmentExternalInvestigationComplete,
+    };
+  }
+
+  function persistControllerState(extra = {}) {
+    if (!persistentTask) return;
+
+    persistentTask = updateTask(persistentTask.id, {
+      controllerState: {
+        ...getControllerState(),
+        ...extra,
+      },
+    });
+  }
 
   function getCurrentProgressSignature() {
     return JSON.stringify({
@@ -2100,6 +2150,8 @@ if (
 
             console.log(`[AGENT] Tool completed: ${name}`);
 
+            persistControllerState();
+
             if (persistentTask) {
               persistentTask = updateTask(persistentTask.id, {
                 phase: getTaskPhase(),
@@ -2148,6 +2200,8 @@ if (
               developmentVerified = false;
             }
 
+
+            persistControllerState();
 
             if (persistentTask) {
               persistentTask = updateTask(persistentTask.id, {
