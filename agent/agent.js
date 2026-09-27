@@ -7,6 +7,7 @@ const {
   createTask,
   loadTask,
   updateTask,
+  appendTaskEvent,
 } = require("./taskStore");
 
 const host =
@@ -194,6 +195,23 @@ let selfDevelopmentExternalInvestigationComplete = false;
       },
     });
   }
+
+  function emitTaskEvent(type, data = {}) {
+    if (!persistentTask) return;
+
+    persistentTask = appendTaskEvent(persistentTask.id, type, {
+      run: runNumber,
+      step: persistentTask.step || 0,
+      phase: getTaskPhase(),
+      ...data,
+    });
+  }
+
+  emitTaskEvent(options.taskId ? "task_resumed" : "task_started", {
+    message: options.taskId
+      ? "Persistent Cody task resumed."
+      : "Persistent Cody task started.",
+  });
 
   function getCurrentProgressSignature() {
     return JSON.stringify({
@@ -765,6 +783,11 @@ is a good reason.
         });
       }
 
+      emitTaskEvent("context_compacted", {
+        messageCount: keepFrom - 2,
+        remainingMessages: messages.length,
+      });
+
       console.log(
         "[AGENT] Context compacted: " +
         (keepFrom - 2) +
@@ -846,6 +869,12 @@ is a good reason.
         lastAction: "model_step",
       });
     }
+    emitTaskEvent("step_started", {
+      message: "Cody started an agent step.",
+      step,
+      maxSteps,
+    });
+
     console.log(`\n[AGENT] Step ${step}/${maxSteps}`);
     console.log(`[AGENT] Asking Qwen to decide the next action...`);
 
@@ -1191,6 +1220,11 @@ console.log(
 
           console.log(`[AGENT] Calling tool: ${name}`);
           console.log(`[AGENT] Arguments:`, args);
+
+          emitTaskEvent("tool_started", {
+            tool: name,
+            path: args.path || null,
+          });
 
           try {
             // SELF-DEVELOPMENT RELEVANCE + PROGRESS FIREWALL
@@ -2150,6 +2184,11 @@ if (
 
             console.log(`[AGENT] Tool completed: ${name}`);
 
+            emitTaskEvent("tool_completed", {
+              tool: name,
+              path: args.path || null,
+            });
+
             persistControllerState();
 
             if (persistentTask) {
@@ -2176,6 +2215,11 @@ if (
             });
           } catch (error) {
             console.error(`[AGENT] Tool error in ${name}:`, error.message);
+
+            emitTaskEvent("tool_failed", {
+              tool: name,
+              path: args.path || null,
+            });
 
             if (
               isSelfDevelopment &&
@@ -2404,6 +2448,10 @@ if (
       console.log(`[AGENT] No more tools required.`);
 
       if (persistentTask) {
+        emitTaskEvent("task_completed", {
+          message: "Cody completed the task.",
+        });
+
         persistentTask = updateTask(persistentTask.id, {
           status: "completed",
           phase: getTaskPhase(),
@@ -2423,6 +2471,20 @@ if (
     } catch (error) {
       console.error(`[AGENT] Qwen error:`, error);
 
+      if (persistentTask) {
+        emitTaskEvent("task_failed", {
+          message: "Cody encountered a reasoning error.",
+          error: error.message,
+        });
+
+        persistentTask = updateTask(persistentTask.id, {
+          status: "failed",
+          phase: getTaskPhase(),
+          lastAction: "reasoning_error",
+          lastError: error.message,
+        });
+      }
+
       return `Tarvis encountered an error while reasoning: ${error.message}`;
     }
   }
@@ -2437,6 +2499,12 @@ if (
     const nextAutoContinueRuns = (persistentTask.autoContinueRuns || 0) + 1;
 
     if (consecutiveNoProgressRuns >= MAX_NO_PROGRESS_RUNS) {
+      emitTaskEvent("task_paused", {
+        reason: "no_progress",
+        message:
+          "Cody paused because no meaningful progress was made across consecutive runs.",
+      });
+
       persistentTask = updateTask(persistentTask.id, {
         status: "paused",
         phase: getTaskPhase(),
@@ -2462,6 +2530,12 @@ if (
         " consecutive runs. The task state is preserved for review/resume."
       );
     }
+
+    emitTaskEvent("auto_continue", {
+      message: "Cody reached the step limit and is automatically continuing.",
+      progressMade: madeProgress,
+      nextRun: nextAutoContinueRuns + 1,
+    });
 
     persistentTask = updateTask(persistentTask.id, {
       status: "running",
