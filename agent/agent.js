@@ -330,6 +330,7 @@ async function runAgent(task, options = {}) {
       message: answer,
     });
     await syncKeepAwake(false);
+    if (taskId) activeTaskControllers.delete(taskId);
     return answer;
   }
 
@@ -463,6 +464,7 @@ async function runAgent(task, options = {}) {
         await patch({ status: "paused", lastError: state.lastError, lastAction: "stopped_by_user", phase: state.phase });
         await event("task_stopped", { message: "Cody stopped by user." });
         await syncKeepAwake(false);
+        if (taskId) activeTaskControllers.delete(taskId);
         return "Cody stopped by user.";
       }
       state.lastError = error.message;
@@ -579,6 +581,9 @@ async function runAgent(task, options = {}) {
           result = await executeRegisteredTool(name, args, { signal: abortController.signal });
           throwIfStopRequested();
         } catch (error) {
+          if (error.code === "CODY_STOPPED" || abortController.signal.aborted) {
+            throw error;
+          }
           result = { error: error.message };
           state.lastError = error.message;
           await event("tool_failed", { tool: name, error: error.message });
@@ -760,6 +765,7 @@ async function runAgent(task, options = {}) {
       await patch({ status: "paused", lastError: "Stopped by user.", lastAction: "stopped_by_user" });
       await event("task_stopped", { message: "Cody stopped by user." });
       await syncKeepAwake(false);
+      if (taskId) activeTaskControllers.delete(taskId);
       return "Cody stopped by user.";
     }
     throw error;
