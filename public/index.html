@@ -48,7 +48,52 @@
           SIGN IN
         </button>
 
+        <button type="button" id="show-register-button" class="login-secondary-button">
+          CREATE ACCOUNT
+        </button>
+
         <div id="login-error" class="login-error"></div>
+      </div>
+
+      <div id="register-form" style="display:none;">
+        <input
+          id="register-email"
+          type="email"
+          placeholder="Email"
+          autocomplete="email"
+          required
+        />
+
+        <div class="password-wrapper">
+          <input
+            id="register-password"
+            type="password"
+            placeholder="Password"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <div class="password-wrapper">
+          <input
+            id="register-password-confirm"
+            type="password"
+            placeholder="Confirm password"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <button type="button" id="register-button" class="login-button">
+          CREATE ACCOUNT
+        </button>
+
+        <button type="button" id="show-login-button" class="login-secondary-button">
+          BACK TO SIGN IN
+        </button>
+
+        <div id="register-error" class="login-error"></div>
+      </div>
       </div>
     </div>
   </div>
@@ -218,7 +263,10 @@
         autocomplete="off"
       />
 
-      <button type="submit">Send</button>
+      <button type="button" id="stop-cody-button" class="chat-stop-button" style="display:none;">
+        STOP CODY
+      </button>
+      <button type="submit" id="send-message-button">Send</button>
     </form>
 
   </section>
