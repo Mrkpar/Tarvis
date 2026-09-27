@@ -63,6 +63,9 @@ const runCommand = (command, cwd) => request("/run-command", { command, cwd });
 const gitStatus = cwd => request("/git-status", { cwd });
 const gitDiff = cwd => request("/git-diff", { cwd });
 const listWorkspaces = () => request("/list-workspaces");
+const keepAwakeAcquire = () => request("/keep-awake/acquire");
+const keepAwakeRelease = () => request("/keep-awake/release");
+const keepAwakeStatus = () => request("/keep-awake/status");
 
 module.exports = {
   enabled,
@@ -75,4 +78,7 @@ module.exports = {
   gitStatus,
   gitDiff,
   listWorkspaces,
+  keepAwakeAcquire,
+  keepAwakeRelease,
+  keepAwakeStatus,
 };
