@@ -27,9 +27,32 @@ async function loadPermissions(user) {
       .get();
 
     if (!snapshot.exists) {
-      console.error("PERMISSIONS: no user profile found");
+      console.warn("PERMISSIONS: no profile found; requesting the server to create a zero-permission member profile.");
+
+      const token = await user.getIdToken();
+      const response = await fetch(API_BASE_URL + "/auth/profile", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + token,
+          "Content-Type": "application/json"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not create the user profile.");
+      }
+
+      const createdSnapshot = await db
+        .collection("users")
+        .doc(user.uid)
+        .get();
+
+      if (!createdSnapshot.exists) {
+        throw new Error("User profile was not created.");
+      }
+
       tarvisPermissions = { ...defaultPermissions };
-      return false;
+      return true;
     }
 
     const data = snapshot.data();
