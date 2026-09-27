@@ -12,6 +12,7 @@ const {
   listTasks,
   loadTask,
 } = require("../agent/taskStore");
+const { requestStop } = require("../agent/agent");
 
 const {
   loadSettings,
@@ -80,6 +81,36 @@ app.use((req, res, next) => {
 
 app.use(express.json());
 app.use(express.static("public"));
+
+
+
+/* ===== AUTH / NEW USER PROFILE ===== */
+
+app.post("/auth/profile", requireAuth, async (req, res) => {
+  try {
+    const userRef = db.collection("users").doc(req.user.uid);
+    const existing = await userRef.get();
+
+    if (!existing.exists) {
+      await userRef.set({
+        email: req.user.email || null,
+        role: "member",
+        "permission.chat": false,
+        "permission.gate": false,
+        "permission.lights": false,
+        "permission.settings": false,
+        "permission.users": false,
+        createdAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+        updatedAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+      });
+    }
+
+    res.json({ success: true, created: !existing.exists });
+  } catch (error) {
+    console.error("[AUTH PROFILE]", error);
+    res.status(500).json({ error: "Could not create the Tarvis user profile." });
+  }
+});
 
 app.post("/chat", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
@@ -511,6 +542,29 @@ app.get("/agent/tasks/:taskId/events", requireAuth, requirePermission("chat"), a
   } catch (error) {
     console.error("[AGENT TASK EVENTS]", error);
     res.status(404).json({ error: error.message });
+  }
+});
+
+
+
+app.post("/agent/tasks/active/stop", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    const task = listTasks().find((item) => item.status === "running");
+    if (!task) {
+      return res.json({ success: true, stopped: false, message: "No active Cody task." });
+    }
+
+    const stopped = requestStop(task.id);
+
+    res.json({
+      success: true,
+      stopped,
+      taskId: task.id,
+      message: stopped ? "Cody stop requested." : "Cody task is no longer running."
+    });
+  } catch (error) {
+    console.error("[AGENT STOP]", error);
+    res.status(500).json({ error: error.message });
   }
 });
 
