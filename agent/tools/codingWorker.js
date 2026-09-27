@@ -5,7 +5,7 @@ function enabled() {
   return Boolean(process.env.TARVIS_CODING_WORKER_URL);
 }
 
-function request(endpoint, data = {}) {
+function request(endpoint, data = {}, signal) {
   const base = process.env.TARVIS_CODING_WORKER_URL;
   if (!base) throw new Error("TARVIS_CODING_WORKER_URL is not configured.");
 
@@ -28,6 +28,7 @@ function request(endpoint, data = {}) {
             : {}),
         },
         timeout: 130000,
+        signal,
       },
       (res) => {
         let responseBody = "";
@@ -54,15 +55,15 @@ function request(endpoint, data = {}) {
   });
 }
 
-const listDirectory = path => request("/list-directory", { path });
-const readFile = path => request("/read-file", { path });
-const writeFile = (path, content) => request("/write-file", { path, content });
-const editFile = (path, oldText, newText) => request("/edit-file", { path, oldText, newText });
-const searchFiles = (path, searchTerm) => request("/search-files", { path, searchTerm });
-const runCommand = (command, cwd) => request("/run-command", { command, cwd });
-const gitStatus = cwd => request("/git-status", { cwd });
-const gitDiff = cwd => request("/git-diff", { cwd });
-const listWorkspaces = () => request("/list-workspaces");
+const listDirectory = (path, signal) => request("/list-directory", { path }, signal);
+const readFile = (path, signal) => request("/read-file", { path }, signal);
+const writeFile = (path, content, signal) => request("/write-file", { path, content }, signal);
+const editFile = (path, oldText, newText, signal) => request("/edit-file", { path, oldText, newText }, signal);
+const searchFiles = (path, searchTerm, signal) => request("/search-files", { path, searchTerm }, signal);
+const runCommand = (command, cwd, signal) => request("/run-command", { command, cwd }, signal);
+const gitStatus = (cwd, signal) => request("/git-status", { cwd }, signal);
+const gitDiff = (cwd, signal) => request("/git-diff", { cwd }, signal);
+const listWorkspaces = signal => request("/list-workspaces", {}, signal);
 const keepAwakeAcquire = (source = "default") => request("/keep-awake/acquire", { source });
 const keepAwakeRelease = (source = "default") => request("/keep-awake/release", { source });
 const keepAwakeStatus = () => request("/keep-awake/status");
