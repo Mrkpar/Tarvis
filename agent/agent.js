@@ -675,9 +675,10 @@ is a good reason.
           return "INVESTIGATE";
         }
 
-        return selfDevelopmentExternalInvestigationComplete
-          ? "IMPLEMENT"
-          : "EXTERNAL_INVESTIGATE";
+        // Cody now runs its coding surface exclusively through the approved
+        // Shadow/C:\\code workspace. The legacy laptop investigation phase is
+        // intentionally not part of the self-development loop anymore.
+        return "IMPLEMENT";
       }
 
       if (selfDevelopmentTestFailed) {
