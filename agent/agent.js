@@ -127,8 +127,10 @@ let selfDevelopmentExternalInvestigationComplete = false;
     developmentVerified = Boolean(controllerState.developmentVerified);
     developmentMustEdit = Boolean(controllerState.developmentMustEdit);
     developmentTargetFile = controllerState.developmentTargetFile || developmentTargetFile;
-    developmentLastReadContent = controllerState.developmentLastReadContent ?? null;
-    developmentExpectedContent = controllerState.developmentExpectedContent ?? null;
+    // File contents are deliberately not persisted. A resumed task must
+    // re-read the actual file before relying on source text.
+    developmentLastReadContent = null;
+    developmentExpectedContent = null;
     developmentEditNeedsRefresh = Boolean(controllerState.developmentEditNeedsRefresh);
 
     selfDevelopmentTested = Boolean(controllerState.selfDevelopmentTested);
@@ -172,8 +174,6 @@ let selfDevelopmentExternalInvestigationComplete = false;
       developmentVerified,
       developmentMustEdit,
       developmentTargetFile,
-      developmentLastReadContent,
-      developmentExpectedContent,
       developmentEditNeedsRefresh,
       selfDevelopmentTested,
       selfDevelopmentTestPassed,
