@@ -3,6 +3,7 @@ const { listDirectory, readFile, writeFile, searchFiles } = require("../agent/to
 const { runCommand } = require("../agent/tools/terminal");
 const { listWorkspaces } = require("../agent/tools/workspace");
 const { gitStatus, gitDiff } = require("../agent/tools/git");
+const keepAwake = require("./keepAwake");
 
 const PORT = Number(process.env.TARVIS_CODING_WORKER_PORT || 4100);
 const TOKEN = process.env.TARVIS_CODING_WORKER_TOKEN || "";
@@ -29,6 +30,9 @@ const handlers = {
   "/git-status": async body => gitStatus(body.cwd),
   "/git-diff": async body => gitDiff(body.cwd),
   "/list-workspaces": async () => listWorkspaces(),
+  "/keep-awake/acquire": async () => keepAwake.acquire(),
+  "/keep-awake/release": async () => keepAwake.release(),
+  "/keep-awake/status": async () => keepAwake.status(),
 };
 
 const server = http.createServer((req, res) => {
