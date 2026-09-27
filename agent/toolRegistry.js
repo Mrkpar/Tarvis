@@ -61,21 +61,21 @@ const tools = {
 
   git_status: {
     description: "Show Git status for the current project workspace.",
-    execute: async ({ cwd }) => gitStatus(cwd),
+    execute: async ({ cwd }, options = {}) => codingWorker.enabled() ? codingWorker.gitStatus(cwd, options.signal) : gitStatus(cwd),
   },
 
   git_diff: {
     description: "Show the current Git diff for the current project workspace.",
-    execute: async ({ cwd }) => gitDiff(cwd),
+    execute: async ({ cwd }, options = {}) => codingWorker.enabled() ? codingWorker.gitDiff(cwd, options.signal) : gitDiff(cwd),
   },
 
 
 list_directory: {
 description:
 "List files and directories on the SHADOW PC only. Do NOT use this for paths under C:\\Users\\hatsa on the laptop.",
-execute: async ({ path }) => {
+execute: async ({ path }, options = {}) => {
 return codingWorker.enabled()
-        ? codingWorker.listDirectory(path)
+        ? codingWorker.listDirectory(path, options.signal)
         : listDirectory(path);
 },
 },
@@ -83,9 +83,9 @@ return codingWorker.enabled()
 read_file: {
 description:
 "Read a text file on the SHADOW PC only. Do NOT use this for files under C:\\Users\\hatsa on the laptop.",
-execute: async ({ path }) => {
+execute: async ({ path }, options = {}) => {
 return codingWorker.enabled()
-        ? codingWorker.readFile(path)
+        ? codingWorker.readFile(path, options.signal)
         : readFile(path);
 },
 },
@@ -125,9 +125,9 @@ return laptopSearchFiles(path, searchTerm);
 write_file: {
 description:
 "Create or completely replace a text file. Use edit_file for targeted changes to existing files.",
-execute: async ({ path, content }) => {
+execute: async ({ path, content }, options = {}) => {
 return codingWorker.enabled()
-        ? codingWorker.writeFile(path, content)
+        ? codingWorker.writeFile(path, content, options.signal)
         : writeFile(path, content);
 },
 },
@@ -177,17 +177,19 @@ if (codingWorker.enabled()) {
 search_files: {
 description:
 "Search files recursively on the SHADOW PC only. Do NOT use this for files under C:\\Users\\hatsa on the laptop.",
-execute: async ({ path, searchTerm }) => {
-return searchFiles(path, searchTerm);
+execute: async ({ path, searchTerm }, options = {}) => {
+return codingWorker.enabled()
+        ? codingWorker.searchFiles(path, searchTerm, options.signal)
+        : searchFiles(path, searchTerm);
 },
 },
 
 run_command: {
 description:
 "Run a PowerShell command and return stdout, stderr and exit code.",
-execute: async ({ command, cwd }) => {
+execute: async ({ command, cwd }, options = {}) => {
 return codingWorker.enabled()
-        ? codingWorker.runCommand(command, cwd)
+        ? codingWorker.runCommand(command, cwd, options.signal)
         : runCommand(command, cwd);
 },
 },
@@ -459,14 +461,14 @@ default:
 }
 }
 
-async function executeTool(name, args) {
+async function executeTool(name, args, options = {}) {
 if (!tools[name]) {
 throw new Error(`Unknown tool: ${name}`);
 }
 
 console.log(`[TOOL] ${name}`, args);
 
-return await tools[name].execute(args);
+return await tools[name].execute(args, options);
 }
 
 module.exports = {
