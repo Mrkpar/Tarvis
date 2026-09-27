@@ -392,6 +392,43 @@ app.post(
   }
 );
 
+/* ===== GATE STATUS API ===== */
+
+app.get(
+  "/remote/gate/status",
+  requireAuth,
+  requirePermission("gate"),
+  async (req, res) => {
+    try {
+      const snapshot = await db.collection("gateStatus").doc("current").get();
+
+      if (!snapshot.exists) {
+        return res.json({
+          status: "unknown",
+          available: false
+        });
+      }
+
+      const data = snapshot.data() || {};
+      const status =
+        data.status === "open"
+          ? "open"
+          : data.status === "closed"
+            ? "closed"
+            : "unknown";
+
+      res.json({
+        status,
+        available: status !== "unknown",
+        updatedAt: snapshot.updateTime?.toDate?.()?.toISOString?.() || null
+      });
+    } catch (error) {
+      console.error("[REMOTE GATE STATUS]", error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
+
 /* ===== REMOTE GATE API ===== */
 
 async function createGateCommand(req, res, action) {
