@@ -17,6 +17,8 @@ const ollama = new Ollama({ host });
 
 const MODEL = "qwen3:8b";
 
+const codingWorker = require("./tools/codingWorker");
+
 const MAX_NO_PROGRESS_RUNS = 3;
 
 const CONTEXT_COMPACTION_THRESHOLD = 28;
@@ -207,11 +209,41 @@ let selfDevelopmentExternalInvestigationComplete = false;
     });
   }
 
+  async function syncShadowKeepAwake(active) {
+    if (!codingWorker.enabled()) {
+      return;
+    }
+
+    try {
+      const result = active
+        ? await codingWorker.keepAwakeAcquire()
+        : await codingWorker.keepAwakeRelease();
+
+      emitTaskEvent(active ? "keep_awake_acquired" : "keep_awake_released", {
+        message: active
+          ? "Shadow keep-awake acquired for the active Cody task."
+          : "Shadow keep-awake released; normal idle behavior can resume.",
+        supported: result?.supported !== false,
+      });
+
+      console.log(
+        "[AGENT] Shadow keep-awake " + (active ? "acquired." : "released.")
+      );
+    } catch (error) {
+      console.warn(
+        "[AGENT] Shadow keep-awake request failed; continuing Cody task:",
+        error.message
+      );
+    }
+  }
+
   emitTaskEvent(options.taskId ? "task_resumed" : "task_started", {
     message: options.taskId
       ? "Persistent Cody task resumed."
       : "Persistent Cody task started.",
   });
+
+  await syncShadowKeepAwake(true);
 
   function getCurrentProgressSignature() {
     return JSON.stringify({
@@ -2452,6 +2484,8 @@ if (
           message: "Cody completed the task.",
         });
 
+        await syncShadowKeepAwake(false);
+
         persistentTask = updateTask(persistentTask.id, {
           status: "completed",
           phase: getTaskPhase(),
@@ -2474,8 +2508,9 @@ if (
       if (persistentTask) {
         emitTaskEvent("task_failed", {
           message: "Cody encountered a reasoning error.",
-          error: error.message,
         });
+
+        await syncShadowKeepAwake(false);
 
         persistentTask = updateTask(persistentTask.id, {
           status: "failed",
@@ -2504,6 +2539,8 @@ if (
         message:
           "Cody paused because no meaningful progress was made across consecutive runs.",
       });
+
+      await syncShadowKeepAwake(false);
 
       persistentTask = updateTask(persistentTask.id, {
         status: "paused",
