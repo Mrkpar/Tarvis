@@ -24,7 +24,17 @@ service cloud.firestore {
                     && request.resource.data.action in ["open", "close"]
                     && request.resource.data.status == "pending";
 
-      allow read, update, delete: if false;
+      allow read: if request.auth != null
+                  && hasPermission(request.auth.uid, "gate");
+
+      // Only the HAL ESP32 may mark a pending command completed.
+      allow update: if request.auth != null
+                    && request.auth.uid == "8yN9q74MUXhDsXXkPbuAkpbHh2E2"
+                    && resource.data.status == "pending"
+                    && request.resource.data.status == "completed"
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
+
+      allow delete: if false;
     }
 
 
@@ -36,7 +46,10 @@ service cloud.firestore {
                     && request.resource.data.action in ["on", "off"]
                     && request.resource.data.status == "pending";
 
-      allow read, update, delete: if false;
+      allow read: if request.auth != null
+                  && hasPermission(request.auth.uid, "lights");
+
+      allow update, delete: if false;
     }
 
 

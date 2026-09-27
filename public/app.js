@@ -1,3 +1,4 @@
+const API_BASE_URL = "https://raspberrypi.tail02e614.ts.net";
 const chat = document.getElementById("chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
@@ -795,13 +796,13 @@ function applyPermissionsToUI() {
   }
 
   /* GATE */
-  if (openGateButton) {
-    openGateButton.style.display =
+  if (gateButton) {
+    gateButton.style.display =
       hasPermission("gate") ? "" : "none";
   }
 
-  if (closeGateButton) {
-    closeGateButton.style.display =
+  if (partialGateButton) {
+    partialGateButton.style.display =
       hasPermission("gate") ? "" : "none";
   }
 
