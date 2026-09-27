@@ -33,6 +33,7 @@ const {
   requireAuth,
   requirePermission,
 } = require("./authMiddleware");
+const codingWorker = require("../agent/tools/codingWorker");
 const app = express();
 const PORT = 3000;
 
@@ -387,6 +388,62 @@ app.post(
   requirePermission("gate"),
   async (req, res) => {
     await createGateCommand(req, res, "partial");
+  }
+);
+
+/* ===== SHADOW AWAKE CONTROL ===== */
+
+app.post(
+  "/remote/shadow/awake",
+  requireAuth,
+  requirePermission("settings"),
+  async (req, res) => {
+    try {
+      if (!codingWorker.enabled()) {
+        return res.status(503).json({
+          active: false,
+          supported: false,
+          error: "Shadow coding worker is not configured.",
+        });
+      }
+
+      const result = req.body?.active
+        ? await codingWorker.keepAwakeAcquire("manual")
+        : await codingWorker.keepAwakeRelease("manual");
+
+      res.json(result);
+    } catch (error) {
+      console.error("[REMOTE SHADOW AWAKE]", error);
+      res.status(502).json({
+        active: false,
+        error: error.message,
+      });
+    }
+  }
+);
+
+app.get(
+  "/remote/shadow/awake",
+  requireAuth,
+  requirePermission("settings"),
+  async (req, res) => {
+    try {
+      if (!codingWorker.enabled()) {
+        return res.json({
+          active: false,
+          supported: false,
+          error: "Shadow coding worker is not configured.",
+        });
+      }
+
+      res.json(await codingWorker.keepAwakeStatus());
+    } catch (error) {
+      console.error("[REMOTE SHADOW AWAKE STATUS]", error);
+      res.status(502).json({
+        active: false,
+        error: error.message,
+      });
+    }
   }
 );
 
