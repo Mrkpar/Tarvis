@@ -485,6 +485,35 @@ body {
   color: var(--text-dim);
 }
 
+.dashboard-card .card-status.is-open,
+.dashboard-card .card-status.is-on {
+  color: var(--blue-bright);
+}
+
+.dashboard-card .card-status.is-open .status-dot,
+.dashboard-card .card-status.is-on .status-dot {
+  background: var(--blue-bright);
+  box-shadow: 0 0 8px rgba(85, 201, 232, 0.8);
+}
+
+.dashboard-card .card-status.is-closed,
+.dashboard-card .card-status.is-off {
+  color: var(--text-dim);
+}
+
+.dashboard-card .card-status.is-closed .status-dot,
+.dashboard-card .card-status.is-off .status-dot {
+  background: var(--text-muted);
+}
+
+.dashboard-card .card-status.is-unavailable {
+  color: var(--text-muted);
+}
+
+.dashboard-card .card-status.is-unavailable .status-dot {
+  background: var(--text-muted);
+}
+
 /* --------------------------------------------------
    Mobile
 -------------------------------------------------- */
