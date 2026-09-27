@@ -18,8 +18,19 @@ const { listWorkspaces, resolveWorkspacePath } = require("./tools/workspace");
 const { gitStatus, gitDiff } = require("./tools/git");
 const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
+const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 
 const tools = {
+  repo_map: {
+    description: "Build a concise map of an approved project: files plus important classes/functions. Use this early for coding tasks to understand the repository before repeatedly listing/searching files.",
+    execute: async ({ path, maxFiles, maxFileChars }) => {
+      if (codingWorker.enabled()) {
+        return codingWorker.buildRepoMap(path, { maxFiles, maxFileChars });
+      }
+      return localBuildRepoMap(path, { maxFiles, maxFileChars });
+    },
+  },
+
   list_workspaces: {
     description: "List the approved project workspace roots Tarvis may access.",
     execute: async () => codingWorker.enabled()
@@ -239,6 +250,13 @@ function getToolDefinitions(options = {}) {
 
 function getParameters(name) {
 switch (name) {
+case "repo_map":
+  return {
+    path: { type: "string", description: "Approved project workspace path." },
+    maxFiles: { type: "integer", description: "Maximum source files to include." },
+    maxFileChars: { type: "integer", description: "Maximum characters inspected per file." },
+  };
+
 case "create_task_state":
   return {
     task: { type: "string", description: "Original user task." },
@@ -396,6 +414,9 @@ default:
 
 function getRequired(name) {
 switch (name) {
+case "repo_map":
+  return ["path"];
+
 case "create_task_state":
   return ["task"];
 
