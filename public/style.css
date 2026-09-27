@@ -1133,3 +1133,147 @@ main {
 #shadow-awake-status.is-active {
   color: var(--blue);
 }
+
+/* --------------------------------------------------
+   Cody activity log and deployed version
+-------------------------------------------------- */
+
+.cody-log-view {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 40px);
+  min-height: 0;
+}
+
+.cody-log-view .topbar {
+  flex-shrink: 0;
+}
+
+.cody-log-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 42px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cody-log-title {
+  font-size: 14px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cody-log-subtitle {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.cody-log-refresh {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(85, 201, 232, 0.06);
+  color: var(--text-dim);
+  padding: 8px 13px;
+  cursor: pointer;
+}
+
+.cody-log-refresh:hover {
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+
+.cody-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 42px 35px;
+}
+
+.cody-log-entry {
+  display: grid;
+  grid-template-columns: 70px 24px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(85, 201, 232, 0.06);
+}
+
+.cody-log-time {
+  color: var(--text-muted);
+  font-size: 10px;
+  padding-top: 2px;
+}
+
+.cody-log-marker {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--blue);
+  font-size: 11px;
+}
+
+.cody-log-tool_failed .cody-log-marker,
+.cody-log-task_failed .cody-log-marker {
+  color: #ff8a8a;
+  border-color: rgba(255, 138, 138, 0.35);
+}
+
+.cody-log-body {
+  min-width: 0;
+}
+
+.cody-log-event-title {
+  color: var(--text);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.cody-log-event-detail {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cody-log-empty {
+  padding: 40px 10px;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+.sidebar-version {
+  margin-top: 12px;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+}
+
+.sidebar-version span {
+  display: block;
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .cody-log-toolbar,
+  .cody-log {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .cody-log-entry {
+    grid-template-columns: 55px 22px minmax(0, 1fr);
+  }
+}
