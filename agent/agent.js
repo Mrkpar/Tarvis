@@ -2256,32 +2256,6 @@ if (
     }
 
     persistentTask = updateTask(persistentTask.id, {
-        status: "paused",
-        phase: getTaskPhase(),
-        run: runNumber,
-        autoContinueRuns: nextAutoContinueRuns,
-        consecutiveNoProgressRuns,
-        lastAction: "auto_continue_stopped_run_limit",
-        lastError:
-          "Automatic continuation reached the safety limit of " +
-          AUTO_CONTINUE_MAX_RUNS +
-          " runs.",
-      });
-
-      console.warn(
-        "[AGENT] Automatic continuation stopped: run safety limit reached."
-      );
-
-      return (
-        "Tarvis paused task " +
-        persistentTask.id +
-        " after " +
-        AUTO_CONTINUE_MAX_RUNS +
-        " automatic agent runs. The task state is preserved for review/resume."
-      );
-    }
-
-    persistentTask = updateTask(persistentTask.id, {
       status: "running",
       phase: getTaskPhase(),
       run: runNumber,
