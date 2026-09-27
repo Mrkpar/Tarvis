@@ -1224,7 +1224,6 @@ console.log(
           emitTaskEvent("tool_started", {
             tool: name,
             path: args.path || null,
-            command: name === "run_command" ? String(args.command || "").slice(0, 500) : null,
           });
 
           try {
@@ -2220,7 +2219,6 @@ if (
             emitTaskEvent("tool_failed", {
               tool: name,
               path: args.path || null,
-              error: error.message,
             });
 
             if (
