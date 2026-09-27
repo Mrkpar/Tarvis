@@ -348,6 +348,23 @@ async function runAgent(task, options = {}) {
     await event("plan_created", { plan: state.plan });
   }
 
+  // Capture the pre-existing working tree once so the reviewer can distinguish Cody's work from user changes.
+  if ((mode === "development" || mode === "self-development") &&
+      !(state.controllerState || {}).baselineCaptured) {
+    try {
+      const baselineDiff = await executeRegisteredTool("git_diff", { cwd: workspace });
+      state.controllerState = {
+        ...(state.controllerState || {}),
+        baselineCaptured: true,
+        baselineDiff: clip(baselineDiff, 18000),
+      };
+      await patch({ controllerState: state.controllerState });
+      await event("baseline_captured", { workspace });
+    } catch (error) {
+      await event("baseline_capture_failed", { error: error.message });
+    }
+  }
+
   // Build repository intelligence once per task unless the task already has it.
   if ((mode === "development" || mode === "self-development" || mode === "investigation") &&
       !(state.controllerState || {}).repoMapBuilt) {
@@ -511,7 +528,19 @@ async function runAgent(task, options = {}) {
       await event("tool_started", { tool: name, path: args.path || null });
       let result;
 
-      if (name === "run_command") {
+      if (
+        name === "run_command" &&
+        (state.controllerState || {}).reviewRequiresEdit
+      ) {
+        result = {
+          blocked: true,
+          reason: "The independent review rejected the current implementation. A corrective edit is required before another verification command."
+        };
+        state.lastError = result.reason;
+        await event("tool_blocked", { tool: name, reason: result.reason });
+      }
+
+      if (result === undefined && name === "run_command") {
         const commandCheck = safeCommand(args.command, task);
         if (!commandCheck.allowed) {
           result = { blocked: true, reason: commandCheck.reason };
@@ -566,6 +595,10 @@ async function runAgent(task, options = {}) {
         state.lastError = null;
         state.tests = [];
         state.review = null;
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          reviewRequiresEdit: false,
+        };
         await event("change_recorded", { tool: name, path: args.path || null });
       }
 
@@ -616,11 +649,20 @@ async function runAgent(task, options = {}) {
           task,
           plan: state.plan,
           diff: clip(diff, 28000),
+          baselineDiff: state.controllerState?.baselineDiff || "",
           tests: state.tests,
           changedFiles: state.changedFiles,
         });
         state.review = review;
-        await patch({ review, phase: review.approved ? "VERIFY" : "FIX" });
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          reviewRequiresEdit: !review.approved,
+        };
+        await patch({
+          review,
+          controllerState: state.controllerState,
+          phase: review.approved ? "VERIFY" : "FIX"
+        });
         await event("review_completed", review);
 
         if (!review.approved) {
