@@ -1113,3 +1113,23 @@ main {
   background: #666;
 }
 
+
+
+/* --------------------------------------------------
+   Shadow awake control
+-------------------------------------------------- */
+
+#shadow-awake-button.is-active {
+  border-color: var(--border-bright);
+  background: rgba(85, 201, 232, 0.12);
+  color: var(--blue-bright);
+}
+
+#shadow-awake-button.is-active .control-icon {
+  color: var(--blue-bright);
+  text-shadow: 0 0 10px rgba(85, 201, 232, 0.5);
+}
+
+#shadow-awake-status.is-active {
+  color: var(--blue);
+}
