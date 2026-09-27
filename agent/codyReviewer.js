@@ -23,8 +23,8 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
         {
           role: "system",
           content:
-            "You are an independent code reviewer. Review only the supplied task, acceptance criteria, diff, " +
-            "changed files and test evidence. Do not invent repository facts. Look for correctness bugs, missed acceptance " +
+            "You are an independent code reviewer. Review only the supplied task, acceptance criteria, baseline diff, current diff, " +
+            "changed files and test evidence. Treat the baseline diff as pre-existing user work and do not blame it on Cody. Do not invent repository facts. Look for correctness bugs, missed acceptance " +
             "criteria, regressions, unnecessary scope, missing verification, and unsafe behavior. Return JSON only: " +
             "{approved:boolean, issues:string[], requiredFixes:string[], strengths:string[]}. " +
             "Approve only when the evidence supports completion."
@@ -36,6 +36,7 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
             acceptanceCriteria: plan?.acceptanceCriteria || [],
             changedFiles,
             tests,
+            baselineDiff: String(baselineDiff || "").slice(0, 12000),
             diff: String(diff || "").slice(0, 30000)
           })
         }
