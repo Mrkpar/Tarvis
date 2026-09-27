@@ -396,6 +396,81 @@ if (
     }
   );
 }
+/* ===== DASHBOARD STATUS ===== */
+
+const dashboardGateStatus = document.getElementById("dashboard-gate-status");
+const dashboardLightStatus = document.getElementById("dashboard-light-status");
+
+function renderDashboardStatus(element, text, state) {
+  if (!element) return;
+
+  element.classList.remove(
+    "is-on", "is-off", "is-open", "is-closed", "is-unavailable"
+  );
+
+  const dot = element.querySelector(".status-dot");
+  if (dot) {
+    dot.classList.remove(
+      "is-on", "is-off", "is-open", "is-closed", "is-unavailable"
+    );
+    dot.classList.add(state);
+  }
+
+  Array.from(element.childNodes)
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .forEach((node) => node.remove());
+
+  element.appendChild(document.createTextNode(text));
+  element.classList.add(state);
+}
+
+async function updateDashboardGateStatus() {
+  if (!dashboardGateStatus) return;
+
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const idToken = await user.getIdToken();
+
+    const response = await fetch(`${API_BASE_URL}/remote/gate/status`, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${idToken}`
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Could not read gate status.");
+    }
+
+    if (data.status === "open") {
+      renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
+    } else if (data.status === "closed") {
+      renderDashboardStatus(dashboardGateStatus, "CLOSED", "is-closed");
+    } else {
+      renderDashboardStatus(dashboardGateStatus, "Unknown", "is-unavailable");
+    }
+  } catch (error) {
+    console.error("Gate status error:", error);
+    renderDashboardStatus(
+      dashboardGateStatus,
+      "Unavailable",
+      "is-unavailable"
+    );
+  }
+}
+
+function renderDashboardLightStatus(isOn) {
+  renderDashboardStatus(
+    dashboardLightStatus,
+    isOn ? "ON" : "OFF",
+    isOn ? "is-on" : "is-off"
+  );
+}
+
 /* ===== GARDEN LIGHTS ===== */
 
 const lightStatus = document.getElementById("light-status");
@@ -425,15 +500,22 @@ async function updateLightStatus() {
       lightStatusText.textContent = "ON";
       lightStatus.classList.add("is-on");
       lightStatus.classList.remove("is-off");
+      renderDashboardLightStatus(true);
     } else {
       lightStatusText.textContent = "OFF";
       lightStatus.classList.add("is-off");
       lightStatus.classList.remove("is-on");
+      renderDashboardLightStatus(false);
     }
   } catch (error) {
     console.error("Light status error:", error);
     lightStatusText.textContent = "Unavailable";
     lightStatus.classList.remove("is-on", "is-off");
+    renderDashboardStatus(
+      dashboardLightStatus,
+      "Unavailable",
+      "is-unavailable"
+    );
   }
 }
 
@@ -839,3 +921,15 @@ auth.onAuthStateChanged((user) => {
 });
 
 
+
+
+/* ===== DASHBOARD STATUS POLLING ===== */
+
+async function updateDashboardStatuses() {
+  await Promise.allSettled([
+    updateDashboardGateStatus(),
+    updateLightStatus()
+  ]);
+}
+
+setInterval(updateDashboardStatuses, 5000);
