@@ -107,6 +107,10 @@ async function runAgent(task, options = {}) {
 
   let developmentChangedFile = false;
   let developmentVerified = false;
+  let developmentTested = false;
+  let developmentTestPassed = false;
+  let developmentTestFailed = false;
+  let developmentTestCommand = null;
   const developmentReadFiles = new Set();
   let developmentMustEdit = false;
   let developmentTargetFile = null;
@@ -128,6 +132,10 @@ let selfDevelopmentExternalInvestigationComplete = false;
 
     developmentChangedFile = Boolean(controllerState.developmentChangedFile);
     developmentVerified = Boolean(controllerState.developmentVerified);
+    developmentTested = Boolean(controllerState.developmentTested);
+    developmentTestPassed = Boolean(controllerState.developmentTestPassed);
+    developmentTestFailed = Boolean(controllerState.developmentTestFailed);
+    developmentTestCommand = controllerState.developmentTestCommand || null;
     developmentMustEdit = Boolean(controllerState.developmentMustEdit);
     developmentTargetFile = controllerState.developmentTargetFile || developmentTargetFile;
     // File contents are deliberately not persisted. A resumed task must
@@ -175,6 +183,10 @@ let selfDevelopmentExternalInvestigationComplete = false;
     return {
       developmentChangedFile,
       developmentVerified,
+      developmentTested,
+      developmentTestPassed,
+      developmentTestFailed,
+      developmentTestCommand,
       developmentMustEdit,
       developmentTargetFile,
       developmentEditNeedsRefresh,
@@ -688,6 +700,14 @@ is a good reason.
         return developmentReadFiles.size > 0 ? "IMPLEMENT" : "INVESTIGATE";
       }
 
+      if (developmentTestFailed) {
+        return "FIX";
+      }
+
+      if (!developmentTested || !developmentTestPassed) {
+        return "TEST";
+      }
+
       return developmentVerified ? "COMPLETE" : "VERIFY";
     }
 
@@ -863,6 +883,10 @@ is a good reason.
       '- Target file: ' + (developmentTargetFile || 'not explicitly locked') + '\n' +
       '- Files already inspected: ' + inspectedFiles + '\n' +
       '- Target modified: ' + (developmentChangedFile ? 'yes' : 'no') + '\n' +
+      '- Target tested: ' + (developmentTested ? 'yes' : 'no') + '\n' +
+      '- Target test passed: ' + (developmentTestPassed ? 'yes' : 'no') + '\n' +
+      '- Target test failed: ' + (developmentTestFailed ? 'yes' : 'no') + '\n' +
+      '- Last test command: ' + (developmentTestCommand || 'none') + '\n' +
       '- Target verified: ' + (developmentVerified ? 'yes' : 'no') + '\n' +
       '- Self-development changed files: ' + (selfDevelopmentChangedFiles.size > 0 ? Array.from(selfDevelopmentChangedFiles).join(', ') : 'none') + '\n' +
       '- Self-development tested since last change: ' + (selfDevelopmentTested ? 'yes' : 'no') + '\n' +
@@ -1198,30 +1222,53 @@ console.log(
       ) {
         // A development task is complete once the target was modified
         // and the modification was verified.
-        if (developmentChangedFile && developmentVerified) {
-          console.log(`[AGENT] Development task complete. Allowing final response.`);
+        if (
+          developmentChangedFile &&
+          developmentTested &&
+          developmentTestPassed &&
+          developmentVerified
+        ) {
+          console.log(`[AGENT] Development task complete: implementation, project verification, and file verification all passed. Allowing final response.`);
         } else {
           console.log(`[AGENT] Development controller: Qwen returned no tool call while task is incomplete. Forcing next action.`);
 
-          const nextTool =
-            developmentEditNeedsRefresh
-              ? (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
-                  ? "laptop_read_file"
-                  : "read_file")
-              : developmentChangedFile && !developmentVerified
-                ? (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
-                    ? "laptop_read_file"
-                    : "read_file")
-                : (developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
-                    ? "laptop_edit_file"
-                    : "edit_file");
+          const localReadTool =
+            developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+              ? "laptop_read_file"
+              : "read_file";
+          const localEditTool =
+            developmentTargetFile && developmentTargetFile.startsWith("C:\\Users\\hatsa\\")
+              ? "laptop_edit_file"
+              : "edit_file";
 
-          const actionDescription =
-            developmentChangedFile && !developmentVerified
-              ? `Verify the target file using ${nextTool}.`
-              : developmentMustEdit
-                ? `Edit the target file now using ${nextTool}.`
-                : "Inspect the relevant target file first, then edit it.";
+          let nextTool;
+          let actionDescription;
+
+          if (developmentTestFailed) {
+            nextTool = localEditTool;
+            actionDescription =
+              "The last test failed. Inspect the failure already recorded in the task history and FIX the implementation now.";
+          } else if (developmentChangedFile && !developmentTested) {
+            nextTool = "run_command";
+            actionDescription =
+              "The implementation changed. Run an appropriate project test, build, typecheck, or syntax check now.";
+          } else if (developmentChangedFile && developmentTested && developmentTestPassed && !developmentVerified) {
+            nextTool = localReadTool;
+            actionDescription =
+              `The test passed. Verify the saved target file using ${nextTool}.`;
+          } else if (developmentEditNeedsRefresh) {
+            nextTool = localReadTool;
+            actionDescription =
+              `Refresh the target file using ${nextTool} before attempting another edit.`;
+          } else if (developmentMustEdit) {
+            nextTool = localEditTool;
+            actionDescription =
+              `Edit the target file now using ${nextTool}.`;
+          } else {
+            nextTool = localReadTool;
+            actionDescription =
+              "Inspect the relevant target file first, then edit it.";
+          }
 
           messages.push({
             role: "user",
@@ -1527,6 +1574,33 @@ console.log(
 
               continue;
             }
+            if (
+              isDevelopment &&
+              !isSelfDevelopment &&
+              name === "run_command"
+            ) {
+              developmentTested = true;
+              developmentTestCommand = String(args.command || "");
+              const exitCode =
+                result &&
+                typeof result === "object" &&
+                typeof result.exitCode === "number"
+                  ? result.exitCode
+                  : null;
+
+              developmentTestPassed = exitCode === 0;
+              developmentTestFailed = exitCode !== 0;
+
+              if (developmentTestFailed) {
+                developmentVerified = false;
+                developmentMustEdit = true;
+              }
+
+              console.log(
+                `[AGENT] Development verification command: exitCode=${exitCode}, passed=${developmentTestPassed}`
+              );
+            }
+
             if (
               isDevelopment &&
               !isSelfDevelopment &&
@@ -2210,8 +2284,12 @@ if (
               }
               developmentChangedFile = true;
               developmentVerified = false;
+              developmentTested = false;
+              developmentTestPassed = false;
+              developmentTestFailed = false;
+              developmentTestCommand = null;
               developmentMustEdit = false;
-              console.log(`[AGENT] Development state: file modified`);
+              console.log(`[AGENT] Development state: file modified; project verification required`);
             }
 
             console.log(`[AGENT] Tool completed: ${name}`);
@@ -2380,6 +2458,55 @@ if (
         isDevelopment &&
         !isSelfDevelopment &&
         developmentChangedFile &&
+        developmentTestFailed
+      ) {
+        console.log(
+          "[AGENT] Development controller: test failed; implementation fix is required before verification."
+        );
+
+        messages.push({
+          role: "user",
+          content:
+            "DEVELOPMENT CONTROLLER:\n\n" +
+            "The latest project test/build/typecheck FAILED.\n\n" +
+            "Do NOT verify the file and do NOT provide a final answer yet.\n" +
+            "Inspect the actual failure output, identify the cause, and make a concrete implementation edit.\n" +
+            "After the fix, run an appropriate verification command again.\n" +
+            "Your next action should normally be an edit_file/write_file tool call.\n"
+        });
+
+        continue;
+      }
+
+      if (
+        isDevelopment &&
+        !isSelfDevelopment &&
+        developmentChangedFile &&
+        !developmentTested
+      ) {
+        console.log(
+          "[AGENT] Development controller: implementation changed; testing is required."
+        );
+
+        messages.push({
+          role: "user",
+          content:
+            "DEVELOPMENT CONTROLLER:\n\n" +
+            "The implementation has changed, but no successful project verification command has been recorded.\n\n" +
+            "Run an appropriate test, build, typecheck, or syntax check now.\n" +
+            "The command must actually execute against the project and return exitCode 0.\n" +
+            "Do NOT provide a final answer yet.\n"
+        });
+
+        continue;
+      }
+
+      if (
+        isDevelopment &&
+        !isSelfDevelopment &&
+        developmentChangedFile &&
+        developmentTested &&
+        developmentTestPassed &&
         !developmentVerified
       ) {
         console.log(
