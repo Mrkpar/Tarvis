@@ -44,6 +44,7 @@ function createTask(task, metadata = {}) {
     contextCompactions: 0,
     compactedMessageCount: 0,
     lastCompactedAt: null,
+    controllerState: metadata.controllerState || {},
     workspace: metadata.workspace || null,
     changedFiles: [],
     inspectedFiles: [],
