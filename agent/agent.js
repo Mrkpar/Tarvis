@@ -21,6 +21,7 @@ const MAX_NO_PROGRESS_RUNS = 3;
 const CONTEXT_COMPACTION_THRESHOLD = 28;
 const CONTEXT_KEEP_MESSAGES = 12;
 const CONTEXT_SUMMARY_MAX_CHARS = 7000;
+const CONTEXT_SUMMARY_INPUT_MAX_CHARS = 30000;
 
 const LEGACY_LAPTOP_TOOL_MAP = {
   laptop_list_directory: "list_directory",
@@ -641,6 +642,12 @@ is a good reason.
       ? "\n\nPREVIOUS COMPACTED SUMMARY:\n" + persistentTask.contextSummary
       : "";
 
+    const boundedHistory =
+      history.length > CONTEXT_SUMMARY_INPUT_MAX_CHARS
+        ? history.slice(-CONTEXT_SUMMARY_INPUT_MAX_CHARS) +
+          "\n[older compaction input clipped]"
+        : history;
+
     const summaryPrompt =
       "You are maintaining compact memory for an autonomous coding agent. " +
       "Summarize the older conversation history so the agent can continue the " +
@@ -651,7 +658,7 @@ is a good reason.
       "new recommendations. Keep the summary under 6000 characters.\n\n" +
       "ORIGINAL TASK:\n" + task +
       previousSummary +
-      "\n\nOLDER AGENT HISTORY:\n" + history;
+      "\n\nOLDER AGENT HISTORY:\n" + boundedHistory;
 
     try {
       const summaryResponse = await ollama.chat({
