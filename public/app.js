@@ -219,8 +219,11 @@ if (form && input && chat) {
 // Gate control
 // --------------------------------------------------
 
-const gateButton =
-  document.getElementById("gate-button");
+const gateOpenButton =
+  document.getElementById("gate-open-button");
+
+const gateCloseButton =
+  document.getElementById("gate-close-button");
 
 const partialGateButton =
   document.getElementById("partial-gate-button");
@@ -228,13 +231,48 @@ const partialGateButton =
 const gateStatus =
   document.getElementById("gate-status");
 
+let gateCurrentStatus = "unknown";
 let gateCommandTimeout = null;
 let gateCommandUnsubscribe = null;
 
+function updateGateControlButtons() {
+  if (!gateOpenButton || !gateCloseButton || !partialGateButton) {
+    return;
+  }
+
+  const commandBusy = Boolean(gateCommandTimeout || gateCommandUnsubscribe);
+
+  gateOpenButton.disabled =
+    commandBusy || gateCurrentStatus !== "closed";
+
+  gateCloseButton.disabled =
+    commandBusy || gateCurrentStatus !== "open";
+
+  partialGateButton.disabled =
+    commandBusy || gateCurrentStatus !== "closed";
+}
+
+function setGateCurrentStatus(status) {
+  gateCurrentStatus =
+    status === "open" || status === "closed"
+      ? status
+      : "unknown";
+
+  if (!gateCommandTimeout && !gateCommandUnsubscribe && gateStatus) {
+    if (gateCurrentStatus === "open") {
+      gateStatus.textContent = "Gate is OPEN.";
+    } else if (gateCurrentStatus === "closed") {
+      gateStatus.textContent = "Gate is CLOSED.";
+    } else {
+      gateStatus.textContent = "Gate status unavailable.";
+    }
+  }
+
+  updateGateControlButtons();
+}
 
 async function sendGateCommand(action) {
-
-  if (!gateButton || !partialGateButton || !gateStatus) {
+  if (!gateOpenButton || !gateCloseButton || !partialGateButton || !gateStatus) {
     return;
   }
 
@@ -249,18 +287,31 @@ async function sendGateCommand(action) {
     return;
   }
 
+  if (
+    (action === "open" && gateCurrentStatus !== "closed") ||
+    (action === "close" && gateCurrentStatus !== "open") ||
+    (action === "partial" && gateCurrentStatus !== "closed")
+  ) {
+    return;
+  }
+
   const endpoint =
     action === "partial"
       ? `${API_BASE_URL}/remote/gate/partial`
       : `${API_BASE_URL}/remote/gate`;
 
-  gateButton.disabled = true;
+  gateOpenButton.disabled = true;
+  gateCloseButton.disabled = true;
   partialGateButton.disabled = true;
 
-  gateStatus.textContent = "Sending command...";
+  gateStatus.textContent =
+    action === "open"
+      ? "Opening gate..."
+      : action === "close"
+        ? "Closing gate..."
+        : "Opening gate partially...";
 
   try {
-
     const token = await user.getIdToken();
 
     const response = await fetch(endpoint, {
@@ -274,22 +325,23 @@ async function sendGateCommand(action) {
     const data = await response.json();
 
     if (!response.ok || !data.success || !data.commandId) {
-      throw new Error(
-        data.error || "Gate command failed."
-      );
+      throw new Error(data.error || "Gate command failed.");
     }
 
     const commandId = data.commandId;
 
     gateStatus.textContent =
-      "Command queued. Waiting for HAL...";
+      action === "open"
+        ? "Open command queued. Waiting for HAL..."
+        : action === "close"
+          ? "Close command queued. Waiting for HAL..."
+          : "Partial-open command queued. Waiting for HAL...";
 
     const commandRef =
       db.collection("commands").doc(commandId);
 
     gateCommandUnsubscribe = commandRef.onSnapshot(
       (snapshot) => {
-
         if (!snapshot.exists) {
           return;
         }
@@ -298,25 +350,25 @@ async function sendGateCommand(action) {
 
         if (command.status === "processing") {
           gateStatus.textContent =
-            "Processing command...";
+            action === "open"
+              ? "Opening gate..."
+              : action === "close"
+                ? "Closing gate..."
+                : "Opening gate partially...";
         }
 
         if (command.status === "completed") {
-          gateStatus.textContent =
-            "Command completed.";
-
+          gateStatus.textContent = "Command completed.";
           cleanupGateCommand();
+          updateDashboardGateStatus();
         }
 
         if (command.status === "failed") {
-          gateStatus.textContent =
-            "Command failed.";
-
+          gateStatus.textContent = "Command failed.";
           cleanupGateCommand();
         }
       },
       (error) => {
-
         console.error(
           "Gate status listener error:",
           error
@@ -330,16 +382,13 @@ async function sendGateCommand(action) {
     );
 
     gateCommandTimeout = setTimeout(() => {
-
       gateStatus.textContent =
         "Command sent. Status unavailable.";
 
       cleanupGateCommand();
-
     }, 30000);
 
   } catch (error) {
-
     console.error(
       "Gate command error:",
       error
@@ -353,9 +402,7 @@ async function sendGateCommand(action) {
   }
 }
 
-
 function cleanupGateCommand() {
-
   if (gateCommandUnsubscribe) {
     gateCommandUnsubscribe();
     gateCommandUnsubscribe = null;
@@ -366,26 +413,26 @@ function cleanupGateCommand() {
     gateCommandTimeout = null;
   }
 
-  if (gateButton) {
-    gateButton.disabled = false;
-  }
-
-  if (partialGateButton) {
-    partialGateButton.disabled = false;
-  }
+  updateGateControlButtons();
 }
 
-
 if (
-  gateButton &&
+  gateOpenButton &&
+  gateCloseButton &&
   partialGateButton &&
   gateStatus
 ) {
-
-  gateButton.addEventListener(
+  gateOpenButton.addEventListener(
     "click",
     () => {
-      sendGateCommand("gate");
+      sendGateCommand("open");
+    }
+  );
+
+  gateCloseButton.addEventListener(
+    "click",
+    () => {
+      sendGateCommand("close");
     }
   );
 
@@ -395,7 +442,10 @@ if (
       sendGateCommand("partial");
     }
   );
+
+  updateGateControlButtons();
 }
+
 /* ===== DASHBOARD STATUS ===== */
 
 const dashboardGateStatus = document.getElementById("dashboard-gate-status");
@@ -448,10 +498,13 @@ async function updateDashboardGateStatus() {
 
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
+      setGateCurrentStatus("open");
     } else if (data.status === "closed") {
       renderDashboardStatus(dashboardGateStatus, "CLOSED", "is-closed");
+      setGateCurrentStatus("closed");
     } else {
       renderDashboardStatus(dashboardGateStatus, "Unknown", "is-unavailable");
+      setGateCurrentStatus("unknown");
     }
   } catch (error) {
     console.error("Gate status error:", error);
@@ -460,6 +513,7 @@ async function updateDashboardGateStatus() {
       "Unavailable",
       "is-unavailable"
     );
+    setGateCurrentStatus("unknown");
   }
 }
 
@@ -853,7 +907,8 @@ function applyPermissionsToUI() {
   const chatNavButton = document.getElementById("chat-nav-button");
   const settingsNavButton = document.getElementById("settings-nav-button");
 
-  const gateButton = document.getElementById("gate-button");
+  const gateOpenButton = document.getElementById("gate-open-button");
+  const gateCloseButton = document.getElementById("gate-close-button");
   const partialGateButton = document.getElementById("partial-gate-button");
   const gateStatus = document.getElementById("gate-status");
 
@@ -878,8 +933,13 @@ function applyPermissionsToUI() {
   }
 
   /* GATE */
-  if (gateButton) {
-    gateButton.style.display =
+  if (gateOpenButton) {
+    gateOpenButton.style.display =
+      hasPermission("gate") ? "" : "none";
+  }
+
+  if (gateCloseButton) {
+    gateCloseButton.style.display =
       hasPermission("gate") ? "" : "none";
   }
 
@@ -914,6 +974,7 @@ function applyPermissionsToUI() {
 
 auth.onAuthStateChanged((user) => {
   if (user) {
+    updateDashboardGateStatus();
     updateLightStatus();
     updateShadowAwakeStatus();
     loadTarvisVersion();
