@@ -228,8 +228,8 @@ let selfDevelopmentExternalInvestigationComplete = false;
 
     try {
       const result = active
-        ? await codingWorker.keepAwakeAcquire()
-        : await codingWorker.keepAwakeRelease();
+        ? await codingWorker.keepAwakeAcquire("cody")
+        : await codingWorker.keepAwakeRelease("cody");
 
       emitTaskEvent(active ? "keep_awake_acquired" : "keep_awake_released", {
         message: active

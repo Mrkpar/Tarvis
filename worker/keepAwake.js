@@ -1,5 +1,6 @@
 const { spawn } = require("child_process");
 
+const holders = new Set();
 let keeper = null;
 
 const POWERSHELL_SCRIPT = [
@@ -25,18 +26,8 @@ function isActive() {
   return Boolean(keeper && !keeper.killed);
 }
 
-function acquire() {
-  if (process.platform !== "win32") {
-    return {
-      active: false,
-      supported: false,
-      reason: "Shadow keep-awake is only supported on Windows.",
-    };
-  }
-
-  if (isActive()) {
-    return { active: true, supported: true };
-  }
+function startKeeper() {
+  if (isActive()) return;
 
   keeper = spawn(
     "powershell.exe",
@@ -64,19 +55,46 @@ function acquire() {
     console.error("[KEEP-AWAKE] Power request failed:", error.message);
     keeper = null;
   });
-
-  return { active: true, supported: true };
 }
 
-function release() {
+function stopKeeper() {
   if (keeper) {
     keeper.kill();
     keeper = null;
   }
+}
+
+function acquire(source = "default") {
+  if (process.platform !== "win32") {
+    return {
+      active: false,
+      supported: false,
+      reason: "Windows awake control is only supported on Windows.",
+      holders: [],
+    };
+  }
+
+  holders.add(String(source || "default"));
+  startKeeper();
 
   return {
-    active: false,
+    active: isActive(),
+    supported: true,
+    holders: [...holders],
+  };
+}
+
+function release(source = "default") {
+  holders.delete(String(source || "default"));
+
+  if (holders.size === 0) {
+    stopKeeper();
+  }
+
+  return {
+    active: isActive(),
     supported: process.platform === "win32",
+    holders: [...holders],
   };
 }
 
@@ -84,14 +102,11 @@ function status() {
   return {
     active: isActive(),
     supported: process.platform === "win32",
+    holders: [...holders],
   };
 }
 
-process.on("exit", () => {
-  if (keeper) {
-    keeper.kill();
-  }
-});
+process.on("exit", stopKeeper);
 
 module.exports = {
   acquire,

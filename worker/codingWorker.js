@@ -30,8 +30,8 @@ const handlers = {
   "/git-status": async body => gitStatus(body.cwd),
   "/git-diff": async body => gitDiff(body.cwd),
   "/list-workspaces": async () => listWorkspaces(),
-  "/keep-awake/acquire": async () => keepAwake.acquire(),
-  "/keep-awake/release": async () => keepAwake.release(),
+  "/keep-awake/acquire": async body => keepAwake.acquire(body.source || "default"),
+  "/keep-awake/release": async body => keepAwake.release(body.source || "default"),
   "/keep-awake/status": async () => keepAwake.status(),
 };
 
