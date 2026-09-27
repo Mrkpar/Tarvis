@@ -16,7 +16,6 @@ const ollama = new Ollama({ host });
 
 const MODEL = "qwen3:8b";
 
-const AUTO_CONTINUE_MAX_RUNS = 20;
 const MAX_NO_PROGRESS_RUNS = 3;
 
 const LEGACY_LAPTOP_TOOL_MAP = {
@@ -2256,8 +2255,7 @@ if (
       );
     }
 
-    if (nextAutoContinueRuns >= AUTO_CONTINUE_MAX_RUNS) {
-      persistentTask = updateTask(persistentTask.id, {
+    persistentTask = updateTask(persistentTask.id, {
         status: "paused",
         phase: getTaskPhase(),
         run: runNumber,
