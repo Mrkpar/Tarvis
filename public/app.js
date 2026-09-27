@@ -462,6 +462,78 @@ lightButtons.forEach((button) => {
 
 });
 
+/* ===== SHADOW AWAKE CONTROL ===== */
+
+const shadowAwakeButton = document.getElementById("shadow-awake-button");
+const shadowAwakeLabel = document.getElementById("shadow-awake-label");
+const shadowAwakeStatus = document.getElementById("shadow-awake-status");
+
+function renderShadowAwake(active, supported = true) {
+  if (!shadowAwakeButton || !shadowAwakeLabel || !shadowAwakeStatus) return;
+  shadowAwakeButton.classList.toggle("is-active", Boolean(active));
+  shadowAwakeStatus.classList.toggle("is-active", Boolean(active));
+  if (!supported) {
+    shadowAwakeLabel.textContent = "Unavailable";
+    shadowAwakeStatus.textContent = "Shadow worker unavailable";
+    shadowAwakeButton.disabled = true;
+    return;
+  }
+  shadowAwakeButton.disabled = false;
+  shadowAwakeLabel.textContent = active ? "Awake" : "Keep Awake";
+  shadowAwakeStatus.textContent = active ? "Windows sleep prevented" : "Normal idle behavior";
+}
+
+async function updateShadowAwakeStatus() {
+  if (!shadowAwakeButton) return;
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/shadow/awake`, {
+      method: "GET",
+      headers: { "Authorization": `Bearer ${idToken}` }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read Shadow awake status.");
+    renderShadowAwake(data.active, data.supported !== false);
+  } catch (error) {
+    console.error("Shadow awake status error:", error);
+    renderShadowAwake(false, false);
+  }
+}
+
+async function setShadowAwake(active) {
+  if (!shadowAwakeButton) return;
+  try {
+    shadowAwakeButton.disabled = true;
+    const user = auth.currentUser;
+    if (!user) throw new Error("Not signed in.");
+    const idToken = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/shadow/awake`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${idToken}`
+      },
+      body: JSON.stringify({ active })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not change Shadow awake state.");
+    renderShadowAwake(data.active, data.supported !== false);
+  } catch (error) {
+    console.error("Shadow awake control error:", error);
+    shadowAwakeStatus.textContent = "Unavailable";
+    shadowAwakeButton.disabled = false;
+  }
+}
+
+if (shadowAwakeButton) {
+  shadowAwakeButton.addEventListener("click", async () => {
+    const active = shadowAwakeButton.classList.contains("is-active");
+    await setShadowAwake(!active);
+  });
+}
+
 /* ===== TARVIS NAVIGATION ===== */
 
 const homeNavButton = document.getElementById("home-nav-button");
@@ -515,6 +587,7 @@ function applyPermissionsToUI() {
   const gateStatus = document.getElementById("gate-status");
 
   const lightButtons = document.querySelectorAll(".light-button");
+  const shadowAwakeButton = document.getElementById("shadow-awake-button");
 
   /* CHAT */
   if (chatNavButton) {
@@ -549,6 +622,12 @@ function applyPermissionsToUI() {
       hasPermission("lights") ? "" : "none";
   });
 
+  /* SHADOW */
+  if (shadowAwakeButton) {
+    shadowAwakeButton.style.display =
+      hasPermission("settings") ? "" : "none";
+  }
+
   console.log("PERMISSION UI APPLIED");
 }
 
@@ -560,6 +639,7 @@ function applyPermissionsToUI() {
 auth.onAuthStateChanged((user) => {
   if (user) {
     updateLightStatus();
+    updateShadowAwakeStatus();
   }
 });
 
