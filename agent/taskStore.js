@@ -43,6 +43,8 @@ function createTask(task, metadata = {}) {
     lastCompactedAt: null,
     controllerState: metadata.controllerState || {},
     events: [],
+    currentActivity: "Starting task",
+    currentActivityDetail: null,
     lastEvent: null,
     workspace: metadata.workspace || null,
     changedFiles: [],
@@ -52,6 +54,9 @@ function createTask(task, metadata = {}) {
     lastToolResult: null,
     lastError: null,
     lastAction: null,
+    currentActivity: "Starting task",
+    currentActivityDetail: null,
+    failureCounts: {},
     createdAt: now,
     updatedAt: now
   };
@@ -85,8 +90,15 @@ function listTasks() {
 function appendTaskEvent(taskId, type, data = {}) {
   const current = loadTask(taskId);
   const event = { id: crypto.randomBytes(6).toString("hex"), type, at: new Date().toISOString(), ...data };
+  const activity = data.activity || data.message || current.lastAction || null;
   const events = Array.isArray(current.events) ? current.events.slice(-(MAX_TASK_EVENTS - 1)) : [];
-  return saveTask({ ...current, events: [...events, event], lastEvent: event });
+  return saveTask({
+    ...current,
+    events: [...events, event],
+    lastEvent: event,
+    currentActivity: activity || current.currentActivity || null,
+    currentActivityDetail: data.message || current.currentActivityDetail || null
+  });
 }
 
 function updateTask(taskId, patch) {
