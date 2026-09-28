@@ -596,6 +596,29 @@ app.post(
   }
 );
 
+app.get(
+  "/admin/deploy/status",
+  requireAuth,
+  requireOwner,
+  async (req, res) => {
+    try {
+      const fs = require("fs");
+      const path = require("path");
+      const statusFile = path.join(require("os").homedir(), ".tarvis", "deploy-status.json");
+
+      if (!fs.existsSync(statusFile)) {
+        return res.json({ state: "idle" });
+      }
+
+      const data = JSON.parse(fs.readFileSync(statusFile, "utf8"));
+      res.json(data);
+    } catch (error) {
+      console.error("[ADMIN DEPLOY STATUS]", error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
+
 app.get("/version", requireAuth, requirePermission("chat"), async (req, res) => {
   res.json({
     version: PACKAGE_VERSION,
