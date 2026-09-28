@@ -748,6 +748,16 @@ const homeNavButton = document.getElementById("home-nav-button");
 const chatNavButton = document.getElementById("chat-nav-button");
 const codyLogNavButton = document.getElementById("cody-log-nav-button");
 const settingsNavButton = document.getElementById("settings-nav-button");
+const settingsView = document.getElementById("settings-view");
+const ownerDeploymentSection = document.getElementById("owner-deployment-section");
+const deploymentStatus = document.getElementById("deployment-status");
+const deploymentOutput = document.getElementById("deployment-output");
+const deploymentButtons = [
+  document.getElementById("deployment-pull-button"),
+  document.getElementById("deployment-hosting-button"),
+  document.getElementById("deployment-restart-button"),
+  document.getElementById("deployment-all-button"),
+];
 
 const homeView = document.querySelector(".dashboard");
 const chatView = document.getElementById("chat-view");
@@ -1014,6 +1024,7 @@ function showHome() {
   if (homeView) homeView.style.display = "block";
   if (chatView) chatView.style.display = "none";
   if (codyLogView) codyLogView.style.display = "none";
+  if (settingsView) settingsView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.add("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
@@ -1026,6 +1037,7 @@ function showChat() {
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "block";
   if (codyLogView) codyLogView.style.display = "none";
+  if (settingsView) settingsView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.add("active");
@@ -1040,6 +1052,7 @@ function showCodyLog() {
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "none";
   if (codyLogView) codyLogView.style.display = "flex";
+  if (settingsView) settingsView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
@@ -1158,6 +1171,12 @@ function applyPermissionsToUI() {
     button.style.display =
       hasPermission("lights") ? "" : "none";
   });
+
+  /* OWNER DEPLOYMENT CONTROLS */
+  if (ownerDeploymentSection) {
+    ownerDeploymentSection.style.display =
+      tarvisPermissions?.owner === true ? "" : "none";
+  }
 
   /* SHADOW: owner-only */
   if (shadowSection) {
