@@ -6,6 +6,9 @@ function enabled() {
 }
 
 function request(endpoint, data = {}, signal) {
+  const timeoutMs = endpoint === "/run-command"
+    ? Number(process.env.TARVIS_CODING_WORKER_COMMAND_TIMEOUT_MS || 120000)
+    : Number(process.env.TARVIS_CODING_WORKER_TIMEOUT_MS || 30000);
   const base = process.env.TARVIS_CODING_WORKER_URL;
   if (!base) throw new Error("TARVIS_CODING_WORKER_URL is not configured.");
 
@@ -27,7 +30,7 @@ function request(endpoint, data = {}, signal) {
             ? { Authorization: `Bearer ${process.env.TARVIS_CODING_WORKER_TOKEN}` }
             : {}),
         },
-        timeout: 130000,
+        timeout: timeoutMs,
         signal,
       },
       (res) => {
@@ -49,7 +52,9 @@ function request(endpoint, data = {}, signal) {
     );
 
     req.on("error", reject);
-    req.on("timeout", () => req.destroy(new Error("Coding worker request timed out.")));
+    req.on("timeout", () => {
+      req.destroy(new Error("Coding worker request timed out after " + timeoutMs + " ms."));
+    });
     req.write(body);
     req.end();
   });
