@@ -70,8 +70,33 @@ function requirePermission(permission) {
 }
 
 
+function requireOwner(req, res, next) {
+  (async () => {
+    try {
+      const snapshot = await db
+        .collection("users")
+        .doc(req.user.uid)
+        .get();
+
+      if (!snapshot.exists || snapshot.data()?.role !== "owner") {
+        return res.status(403).json({
+          error: "Owner permission required."
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("OWNER PERMISSION ERROR:", error);
+      return res.status(500).json({
+        error: "Could not verify owner permissions."
+      });
+    }
+  })();
+}
+
+
 module.exports = {
   requireAuth,
-  requirePermission
+  requirePermission,
+  requireOwner
 };
-
