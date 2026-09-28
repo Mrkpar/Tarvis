@@ -775,13 +775,88 @@ const codyLog = document.getElementById("cody-log");
 const codyLogTaskTitle = document.getElementById("cody-log-task-title");
 const codyLogTaskStatus = document.getElementById("cody-log-task-status");
 const codyLogRefreshButton = document.getElementById("cody-log-refresh-button");
+const codyLogCopyButton = document.getElementById("cody-log-copy-button");
+const codyLogClearButton = document.getElementById("cody-log-clear-button");
 let codyLogTimer = null;
+let codyLogClearedAt = Number(sessionStorage.getItem("tarvis-cody-log-cleared-at") || 0);
+let codyLogPlainText = "";
 
 function stopCodyLogPolling() {
   if (codyLogTimer) {
     clearInterval(codyLogTimer);
     codyLogTimer = null;
   }
+}
+
+function codyLogEventKind(event) {
+  switch (event.type) {
+    case "tool_failed":
+    case "task_failed":
+    case "baseline_capture_failed":
+    case "repo_map_failed":
+    case "verification_failed":
+      return "error";
+    case "tool_blocked":
+      return "warning";
+    case "tool_completed":
+    case "task_completed":
+    case "verification_passed":
+    case "change_recorded":
+      return "success";
+    case "task_stopped":
+    case "stop_requested":
+      return "warning";
+    default:
+      return "info";
+  }
+}
+
+function codyLogEventLabel(event) {
+  const labels = {
+    task_started: "TASK STARTED",
+    task_resumed: "TASK RESUMED",
+    plan_created: "PLAN CREATED",
+    baseline_captured: "BASELINE CAPTURED",
+    baseline_capture_failed: "BASELINE CAPTURE FAILED",
+    repo_map_failed: "REPO MAP FAILED",
+    step_started: "STEP",
+    tool_started: "TOOL",
+    tool_failed: "FAILED",
+    tool_blocked: "BLOCKED",
+    tool_completed: "SUCCESS",
+    change_recorded: "CHANGE",
+    verification_failed: "TEST FAILED",
+    verification_passed: "TEST PASSED",
+    review_completed: "REVIEW",
+    task_completed: "COMPLETED",
+    task_paused: "PAUSED",
+    task_stopped: "STOPPED",
+    stop_requested: "STOP REQUESTED",
+    auto_continue: "AUTO CONTINUE",
+  };
+  return labels[event.type] || String(event.type || "EVENT").replace(/_/g, " ").toUpperCase();
+}
+
+function codyLogEventDetail(event) {
+  const details = [];
+  if (event.tool) details.push(event.tool);
+  if (event.path) details.push(event.path);
+  if (event.command) details.push(event.command);
+  if (event.activity) details.push(event.activity);
+  if (event.message && event.message !== event.activity) details.push(event.message);
+  if (event.reason && event.reason !== event.message) details.push(event.reason);
+  if (event.error && event.error !== event.message) details.push(event.error);
+  if (event.step && event.type === "step_started") {
+    details.unshift(event.maxSteps ? "Step " + event.step + " / " + event.maxSteps : "Step " + event.step);
+  }
+  return details.join(" · ");
+}
+
+function formatCodyLogEvent(event) {
+  const time = event.at ? new Date(event.at).toLocaleTimeString() : "";
+  const label = codyLogEventLabel(event);
+  const detail = codyLogEventDetail(event);
+  return (time + "  " + label + (detail ? "\n        " + detail : "")).trim();
 }
 
 function renderCodyLog(task) {
@@ -793,17 +868,28 @@ function renderCodyLog(task) {
     " · " + (task.phase || "UNKNOWN") +
     " · step " + (task.step || 0);
 
-  const events = Array.isArray(task.events) ? task.events : [];
+  const events = (Array.isArray(task.events) ? task.events : [])
+    .filter(event => {
+      const eventTime = event.at ? new Date(event.at).getTime() : 0;
+      return !codyLogClearedAt || eventTime > codyLogClearedAt;
+    });
+
+  const wasNearBottom =
+    codyLog.scrollHeight - codyLog.scrollTop - codyLog.clientHeight < 80;
+
   codyLog.innerHTML = "";
 
   if (!events.length) {
-    codyLog.innerHTML = '<div class="cody-log-empty">No Cody activity recorded yet.</div>';
+    codyLogPlainText = "";
+    codyLog.innerHTML = '<div class="cody-log-empty">No visible Cody activity. Persistent task history is still intact.</div>';
     return;
   }
 
+  codyLogPlainText = events.map(formatCodyLogEvent).join("\n\n");
+
   events.forEach((event) => {
     const row = document.createElement("div");
-    row.className = "cody-log-entry cody-log-" + (event.type || "event");
+    row.className = "cody-log-entry cody-log-" + (event.type || "event") + " is-" + codyLogEventKind(event);
 
     const time = document.createElement("div");
     time.className = "cody-log-time";
@@ -812,24 +898,20 @@ function renderCodyLog(task) {
     const marker = document.createElement("div");
     marker.className = "cody-log-marker";
     marker.textContent =
-      event.type === "tool_failed" || event.type === "task_failed" ? "!" :
-      event.type === "tool_completed" || event.type === "task_completed" ? "✓" : "•";
+      codyLogEventKind(event) === "error" ? "!" :
+      codyLogEventKind(event) === "success" ? "✓" :
+      codyLogEventKind(event) === "warning" ? "!" : "•";
 
     const body = document.createElement("div");
     body.className = "cody-log-body";
 
     const title = document.createElement("div");
     title.className = "cody-log-event-title";
-    title.textContent = String(event.type || "event").replace(/_/g, " ");
+    title.textContent = codyLogEventLabel(event);
 
     const detail = document.createElement("div");
     detail.className = "cody-log-event-detail";
-    const details = [];
-    if (event.tool) details.push(event.tool);
-    if (event.path) details.push(event.path);
-    if (event.message) details.push(event.message);
-    if (event.reason) details.push(event.reason);
-    detail.textContent = details.join(" · ");
+    detail.textContent = codyLogEventDetail(event);
 
     body.appendChild(title);
     if (detail.textContent) body.appendChild(detail);
@@ -839,7 +921,9 @@ function renderCodyLog(task) {
     codyLog.appendChild(row);
   });
 
-  codyLog.scrollTop = codyLog.scrollHeight;
+  if (wasNearBottom || task.status === "running" || task.status === "stopping") {
+    codyLog.scrollTop = codyLog.scrollHeight;
+  }
 }
 
 async function loadCodyLog() {
@@ -860,6 +944,7 @@ async function loadCodyLog() {
     if (!task) {
       codyLogTaskTitle.textContent = "No Cody task selected";
       codyLogTaskStatus.textContent = "Waiting for activity...";
+      codyLogPlainText = "";
       codyLog.innerHTML = '<div class="cody-log-empty">No Cody tasks have been recorded yet.</div>';
       return;
     }
@@ -875,47 +960,35 @@ async function loadCodyLog() {
 function startCodyLogPolling() {
   stopCodyLogPolling();
   loadCodyLog();
-  codyLogTimer = setInterval(loadCodyLog, 2000);
+  codyLogTimer = setInterval(loadCodyLog, 1500);
 }
 
-function showHome() {
-  stopCodyLogPolling();
-  if (homeView) homeView.style.display = "block";
-  if (chatView) chatView.style.display = "none";
-  if (codyLogView) codyLogView.style.display = "none";
+async function copyCodyLog() {
+  if (!codyLogPlainText) {
+    await loadCodyLog();
+  }
 
-  if (homeNavButton) homeNavButton.classList.add("active");
-  if (chatNavButton) chatNavButton.classList.remove("active");
-  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
-  if (settingsNavButton) settingsNavButton.classList.remove("active");
+  if (!codyLogPlainText) return;
+
+  try {
+    await navigator.clipboard.writeText(codyLogPlainText);
+    const original = codyLogCopyButton.textContent;
+    codyLogCopyButton.textContent = "Copied";
+    setTimeout(() => {
+      codyLogCopyButton.textContent = original;
+    }, 1200);
+  } catch (error) {
+    console.error("Could not copy Cody log:", error);
+  }
 }
 
-function showChat() {
-  stopCodyLogPolling();
-  if (homeView) homeView.style.display = "none";
-  if (chatView) chatView.style.display = "block";
-  if (codyLogView) codyLogView.style.display = "none";
-
-  if (homeNavButton) homeNavButton.classList.remove("active");
-  if (chatNavButton) chatNavButton.classList.add("active");
-  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
-  if (settingsNavButton) settingsNavButton.classList.remove("active");
-
-  const messageInput = document.getElementById("message-input");
-  if (messageInput) messageInput.focus();
-}
-
-function showCodyLog() {
-  if (homeView) homeView.style.display = "none";
-  if (chatView) chatView.style.display = "none";
-  if (codyLogView) codyLogView.style.display = "flex";
-
-  if (homeNavButton) homeNavButton.classList.remove("active");
-  if (chatNavButton) chatNavButton.classList.remove("active");
-  if (codyLogNavButton) codyLogNavButton.classList.add("active");
-  if (settingsNavButton) settingsNavButton.classList.remove("active");
-
-  startCodyLogPolling();
+function clearCodyLogView() {
+  codyLogClearedAt = Date.now();
+  sessionStorage.setItem("tarvis-cody-log-cleared-at", String(codyLogClearedAt));
+  codyLogPlainText = "";
+  if (codyLog) {
+    codyLog.innerHTML = '<div class="cody-log-empty">Log cleared from this screen. Persistent Cody history was not deleted.</div>';
+  }
 }
 
 if (homeNavButton) {
@@ -932,6 +1005,14 @@ if (codyLogNavButton) {
 
 if (codyLogRefreshButton) {
   codyLogRefreshButton.addEventListener("click", loadCodyLog);
+}
+
+if (codyLogCopyButton) {
+  codyLogCopyButton.addEventListener("click", copyCodyLog);
+}
+
+if (codyLogClearButton) {
+  codyLogClearButton.addEventListener("click", clearCodyLogView);
 }
 
 async function loadTarvisVersion() {
