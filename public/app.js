@@ -913,6 +913,7 @@ function applyPermissionsToUI() {
   const gateStatus = document.getElementById("gate-status");
 
   const lightButtons = document.querySelectorAll(".light-button");
+  const shadowSection = document.getElementById("shadow-section");
   const shadowAwakeButton = document.getElementById("shadow-awake-button");
 
   /* CHAT */
@@ -958,10 +959,15 @@ function applyPermissionsToUI() {
       hasPermission("lights") ? "" : "none";
   });
 
-  /* SHADOW */
+  /* SHADOW: owner-only */
+  if (shadowSection) {
+    shadowSection.style.display =
+      tarvisPermissions?.owner === true ? "" : "none";
+  }
+
   if (shadowAwakeButton) {
     shadowAwakeButton.style.display =
-      hasPermission("settings") ? "" : "none";
+      tarvisPermissions?.owner === true ? "" : "none";
   }
 
   console.log("PERMISSION UI APPLIED");
