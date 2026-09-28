@@ -32,6 +32,60 @@ stopCodyButton?.addEventListener("click", stopActiveCody);
 // Chat
 // --------------------------------------------------
 
+const codyLiveStatus = document.getElementById("cody-live-status");
+const codyLiveStep = document.getElementById("cody-live-step");
+const codyLiveActivity = document.getElementById("cody-live-activity");
+let codyLiveTimer = null;
+
+function renderCodyLiveStatus(task) {
+  if (!codyLiveStatus) return;
+  const running = task && task.status === "running";
+  const stopping = task && task.status === "stopping";
+  const active = running || stopping;
+  codyLiveStatus.style.display = active ? "flex" : "none";
+  if (!active) return;
+  const step = Number(task.step || 0);
+  const max = Number(task.maxSteps || 0);
+  codyLiveStep.textContent = max ? "Step " + step + " / " + max : "Step " + step;
+  codyLiveActivity.textContent =
+    task.currentActivity ||
+    task.lastEvent?.activity ||
+    task.lastEvent?.message ||
+    task.lastAction ||
+    "Working...";
+}
+
+async function pollCodyLiveStatus() {
+  if (!auth.currentUser || !codyLiveStatus) return;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/agent/tasks", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load Cody status.");
+    const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    renderCodyLiveStatus(tasks[0] || null);
+  } catch (error) {
+    console.debug("Cody live status unavailable:", error.message);
+  }
+}
+
+function startCodyLiveStatus() {
+  if (codyLiveTimer) clearInterval(codyLiveTimer);
+  pollCodyLiveStatus();
+  codyLiveTimer = setInterval(pollCodyLiveStatus, 1200);
+}
+
+function stopCodyLiveStatus() {
+  if (codyLiveTimer) {
+    clearInterval(codyLiveTimer);
+    codyLiveTimer = null;
+  }
+  renderCodyLiveStatus(null);
+}
+
+
 if (form && input && chat) {
 
   function addMessage(sender, text) {
@@ -82,6 +136,7 @@ if (form && input && chat) {
     const tarvisMessage = addMessage("Tarvis", "Thinking...");
     activeChatAbortController = new AbortController();
     setCodyStopVisible(true);
+    startCodyLiveStatus();
     const textElement = tarvisMessage.querySelector(".message-text");
 
     let fullResponse = "";
@@ -208,6 +263,7 @@ if (form && input && chat) {
     } finally {
       activeChatAbortController = null;
       setCodyStopVisible(false);
+      stopCodyLiveStatus();
       input.disabled = false;
       input.focus();
     }
