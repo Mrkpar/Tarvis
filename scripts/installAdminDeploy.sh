@@ -31,7 +31,6 @@ Type=oneshot
 User=$TARVIS_USER
 WorkingDirectory=$REPO_DIR
 ExecStart=$NODE_BIN $REPO_DIR/scripts/adminDeploy.js pull
-NoNewPrivileges=true
 PrivateTmp=true
 EOF
 
