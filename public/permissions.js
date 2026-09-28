@@ -3,6 +3,7 @@
 let tarvisPermissions = null;
 
 const defaultPermissions = {
+  owner: false,
   chat: false,
   gate: false,
   lights: false,
@@ -58,6 +59,7 @@ async function loadPermissions(user) {
     const data = snapshot.data();
 
     tarvisPermissions = {
+      owner: data.role === "owner",
       chat: data["permission.chat"] === true,
       gate: data["permission.gate"] === true,
       lights: data["permission.lights"] === true,
