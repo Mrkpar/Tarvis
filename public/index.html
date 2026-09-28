@@ -304,6 +304,41 @@
       </div>
     </div>
     <div id="cody-log" class="cody-log" aria-live="polite"></div>
+
+
+  <section id="settings-view" class="settings-view" style="display: none;">
+    <header class="topbar">
+      <div>
+        <div class="page-label">SETTINGS</div>
+        <h1>System controls.</h1>
+      </div>
+      <div class="system-status">
+        <span class="status-dot"></span>
+        OWNER
+      </div>
+    </header>
+
+    <div class="settings-content">
+      <section id="owner-deployment-section" class="settings-card" style="display:none;">
+        <div class="settings-card-label">OWNER CONTROL</div>
+        <h2>GitHub Deployment</h2>
+        <p class="settings-description">
+          Pull the latest code from <strong>main</strong>, deploy the website from Berry, and restart the Tarvis worker.
+        </p>
+
+        <div class="deployment-status" id="deployment-status">Checking deployment status...</div>
+        <pre class="deployment-output" id="deployment-output"></pre>
+
+        <div class="deployment-actions">
+          <button type="button" class="cody-log-action" id="deployment-pull-button">Git Pull</button>
+          <button type="button" class="cody-log-action" id="deployment-hosting-button">Deploy Website</button>
+          <button type="button" class="cody-log-action" id="deployment-restart-button">Restart Berry</button>
+          <button type="button" class="cody-log-action deployment-primary" id="deployment-all-button">Pull + Deploy + Restart</button>
+        </div>
+      </section>
+    </div>
+  </section>
+
   </section>
 </main>
   </div>
