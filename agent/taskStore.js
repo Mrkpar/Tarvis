@@ -54,8 +54,6 @@ function createTask(task, metadata = {}) {
     lastToolResult: null,
     lastError: null,
     lastAction: null,
-    currentActivity: "Starting task",
-    currentActivityDetail: null,
     failureCounts: {},
     createdAt: now,
     updatedAt: now
