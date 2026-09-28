@@ -1,5 +1,5 @@
 ﻿const express = require("express");
-const { execFile, execFileSync } = require("child_process");
+const { execFileSync } = require("child_process");
 const { controlGardenLights } = require("../agent/tools/shelly");
 const { db } = require("./firebaseAdmin");
 const {
@@ -557,24 +557,24 @@ app.post(
     }
 
     try {
-      console.log("[ADMIN DEPLOY]", action, "requested by", req.user.email || req.user.uid);
+      const { execFile } = require("child_process");
+      const unit = "tarvis-deploy-" + action + ".service";
 
       execFile(
-        process.execPath,
-        [require("path").resolve(__dirname, "../scripts/adminDeploy.js"), action],
+        "sudo",
+        ["-n", "/usr/bin/systemctl", "start", unit],
         {
           cwd: require("path").resolve(__dirname, ".."),
-          env: process.env,
-          maxBuffer: 1024 * 1024 * 8,
-          timeout: 20 * 60 * 1000,
+          timeout: 30 * 1000,
+          maxBuffer: 1024 * 1024,
         },
         (error, stdout, stderr) => {
           if (error) {
-            console.error("[ADMIN DEPLOY FAILED]", stderr || error.message);
+            console.error("[ADMIN DEPLOY START FAILED]", action, stderr || error.message);
             return;
           }
 
-          console.log("[ADMIN DEPLOY COMPLETE]", stdout || stderr);
+          console.log("[ADMIN DEPLOY STARTED]", action, stdout || stderr || unit);
         }
       );
 
