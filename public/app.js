@@ -1028,6 +1028,46 @@ function clearCodyLogView() {
 
 
 
+function showHome() {
+  stopCodyLogPolling();
+  if (homeView) homeView.style.display = "block";
+  if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "none";
+
+  if (homeNavButton) homeNavButton.classList.add("active");
+  if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
+  if (settingsNavButton) settingsNavButton.classList.remove("active");
+}
+
+function showChat() {
+  stopCodyLogPolling();
+  if (homeView) homeView.style.display = "none";
+  if (chatView) chatView.style.display = "block";
+  if (codyLogView) codyLogView.style.display = "none";
+
+  if (homeNavButton) homeNavButton.classList.remove("active");
+  if (chatNavButton) chatNavButton.classList.add("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
+  if (settingsNavButton) settingsNavButton.classList.remove("active");
+
+  const messageInput = document.getElementById("message-input");
+  if (messageInput) messageInput.focus();
+}
+
+function showCodyLog() {
+  if (homeView) homeView.style.display = "none";
+  if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "flex";
+
+  if (homeNavButton) homeNavButton.classList.remove("active");
+  if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.add("active");
+  if (settingsNavButton) settingsNavButton.classList.remove("active");
+
+  startCodyLogPolling();
+}
+
 if (homeNavButton) {
   homeNavButton.addEventListener("click", showHome);
 }
