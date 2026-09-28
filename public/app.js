@@ -287,7 +287,6 @@ const partialGateButton =
 const gateStatus =
   document.getElementById("gate-status");
 
-let gateCurrentStatus = "unknown";
 let gateCommandTimeout = null;
 let gateCommandUnsubscribe = null;
 
@@ -303,23 +302,18 @@ function updateGateControlButtons() {
   partialGateButton.disabled = commandBusy;
 }
 
-function setGateCurrentStatus(status) {
-  gateCurrentStatus =
-    status === "open" || status === "closed"
-      ? status
-      : "unknown";
-
-  if (!gateCommandTimeout && !gateCommandUnsubscribe && gateStatus) {
-    if (gateCurrentStatus === "open") {
-      gateStatus.textContent = "Gate is OPEN.";
-    } else if (gateCurrentStatus === "closed") {
-      gateStatus.textContent = "Gate is CLOSED.";
-    } else {
-      gateStatus.textContent = "Gate status unavailable.";
-    }
+function setGateStatusDisplay(status) {
+  if (!gateStatus || gateCommandTimeout || gateCommandUnsubscribe) {
+    return;
   }
 
-  updateGateControlButtons();
+  if (status === "open") {
+    gateStatus.textContent = "Gate is OPEN.";
+  } else if (status === "closed") {
+    gateStatus.textContent = "Gate is CLOSED.";
+  } else {
+    gateStatus.textContent = "Gate status unavailable.";
+  }
 }
 
 async function sendGateCommand(action) {
@@ -541,13 +535,13 @@ async function updateDashboardGateStatus() {
 
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
-      setGateCurrentStatus("open");
+      setGateStatusDisplay("open");
     } else if (data.status === "closed") {
       renderDashboardStatus(dashboardGateStatus, "CLOSED", "is-closed");
-      setGateCurrentStatus("closed");
+      setGateStatusDisplay("closed");
     } else {
       renderDashboardStatus(dashboardGateStatus, "Unknown", "is-unavailable");
-      setGateCurrentStatus("unknown");
+      setGateStatusDisplay("unknown");
     }
   } catch (error) {
     console.error("Gate status error:", error);
@@ -556,7 +550,7 @@ async function updateDashboardGateStatus() {
       "Unavailable",
       "is-unavailable"
     );
-    setGateCurrentStatus("unknown");
+    setGateStatusDisplay("unknown");
   }
 }
 
