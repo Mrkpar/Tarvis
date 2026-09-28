@@ -1416,3 +1416,52 @@ main {
   }
 }
 
+
+
+/* Cody log controls and detailed event states */
+.cody-log-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cody-log-action {
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.04);
+  color: inherit;
+  border-radius: 7px;
+  padding: 7px 11px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.cody-log-action:hover {
+  background: rgba(255,255,255,0.08);
+}
+
+.cody-log-entry.is-error .cody-log-marker {
+  font-weight: 700;
+}
+
+.cody-log-entry.is-success .cody-log-marker {
+  font-weight: 700;
+}
+
+.cody-log-entry.is-warning .cody-log-marker {
+  font-weight: 700;
+}
+
+.cody-log-entry .cody-log-event-detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .cody-log-actions {
+    width: 100%;
+  }
+
+  .cody-log-action {
+    flex: 1 1 auto;
+  }
+}
