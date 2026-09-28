@@ -1,5 +1,5 @@
 ﻿const express = require("express");
-const { execFileSync } = require("child_process");
+const { execFile, execFileSync } = require("child_process");
 const { controlGardenLights } = require("../agent/tools/shelly");
 const { db } = require("./firebaseAdmin");
 const {
@@ -34,6 +34,7 @@ const {
 const {
   requireAuth,
   requirePermission,
+  requireOwner,
 } = require("./authMiddleware");
 const codingWorker = require("../agent/tools/codingWorker");
 const app = express();
@@ -532,6 +533,65 @@ app.get(
         active: false,
         error: error.message,
       });
+    }
+  }
+);
+
+
+
+/* ===== OWNER DEPLOYMENT CONTROLS ===== */
+
+const DEPLOY_ACTIONS = new Set(["pull", "hosting", "restart", "all"]);
+
+app.post(
+  "/admin/deploy",
+  requireAuth,
+  requireOwner,
+  async (req, res) => {
+    const action = String(req.body?.action || "").trim().toLowerCase();
+
+    if (!DEPLOY_ACTIONS.has(action)) {
+      return res.status(400).json({
+        error: "Unsupported deployment action."
+      });
+    }
+
+    try {
+      console.log("[ADMIN DEPLOY]", action, "requested by", req.user.email || req.user.uid);
+
+      execFile(
+        process.execPath,
+        [require("path").resolve(__dirname, "../scripts/adminDeploy.js"), action],
+        {
+          cwd: require("path").resolve(__dirname, ".."),
+          env: process.env,
+          maxBuffer: 1024 * 1024 * 8,
+          timeout: 20 * 60 * 1000,
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            console.error("[ADMIN DEPLOY FAILED]", stderr || error.message);
+            return;
+          }
+
+          console.log("[ADMIN DEPLOY COMPLETE]", stdout || stderr);
+        }
+      );
+
+      res.status(202).json({
+        success: true,
+        action,
+        message: action === "all"
+          ? "Deployment started: Git pull, dependency sync, Firebase Hosting deploy, then Tarvis restart."
+          : action === "pull"
+            ? "Git pull started."
+            : action === "hosting"
+              ? "Firebase Hosting deployment started."
+              : "Tarvis restart requested."
+      });
+    } catch (error) {
+      console.error("[ADMIN DEPLOY]", error);
+      res.status(500).json({ error: error.message });
     }
   }
 );
