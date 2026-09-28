@@ -557,6 +557,24 @@ app.post(
     }
 
     try {
+      const fs = require("fs");
+      const os = require("os");
+      const path = require("path");
+      const statusFile = path.join(os.homedir(), ".tarvis", "deploy-status.json");
+
+      if (fs.existsSync(statusFile)) {
+        try {
+          const status = JSON.parse(fs.readFileSync(statusFile, "utf8"));
+          if (status.state === "running") {
+            return res.status(409).json({
+              error: "Another deployment is already running."
+            });
+          }
+        } catch {
+          // Ignore a partially written status file and let systemd report the real state.
+        }
+      }
+
       const { execFile } = require("child_process");
       const unit = "tarvis-deploy-" + action + ".service";
 
