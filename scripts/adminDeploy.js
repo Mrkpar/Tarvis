@@ -63,7 +63,7 @@ async function pull() {
 }
 
 async function installDependencies() {
-  return run("npm", ["ci", "--omit=dev"], { timeout: 10 * 60 * 1000 });
+  return run("npm", ["install", "--omit=dev"], { timeout: 10 * 60 * 1000 });
 }
 
 async function deployHosting() {
