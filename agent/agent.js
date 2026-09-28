@@ -26,6 +26,55 @@ const MAX_TOOL_RESULT_CHARS = 18000;
 
 const activeTaskControllers = new Map();
 
+const PHASE_ACTIVITY = {
+  UNDERSTAND: "Understanding the task and project structure",
+  INVESTIGATE: "Investigating the relevant code",
+  PLAN: "Building the implementation plan",
+  IMPLEMENT: "Implementing the requested change",
+  TEST: "Running verification and tests",
+  FIX: "Diagnosing a failure and repairing it",
+  REVIEW: "Reviewing the implementation independently",
+  VERIFY: "Performing final saved-file verification",
+  COMPLETE: "Finishing and reporting verified results",
+  GENERAL: "Working on your request"
+};
+
+function phaseActivity(phase) {
+  return PHASE_ACTIVITY[phase] || "Working on the task";
+}
+
+function toolActivity(name, args = {}) {
+  const target = args.path || args.cwd || args.command || args.searchTerm || "";
+  const labels = {
+    repo_map: "Mapping the repository",
+    list_workspaces: "Checking approved workspaces",
+    list_directory: "Inspecting a directory",
+    read_file: "Reading source code",
+    search_files: "Searching the codebase",
+    write_file: "Writing a file",
+    edit_file: "Editing source code",
+    git_status: "Checking Git status",
+    git_diff: "Inspecting the Git diff",
+    run_command: "Running verification",
+    laptop_list_directory: "Inspecting the laptop",
+    laptop_read_file: "Reading a laptop file",
+    laptop_search_files: "Searching the laptop",
+    laptop_edit_file: "Editing a laptop file"
+  };
+  const base = labels[name] || ("Using " + name);
+  return target ? base + ": " + String(target).slice(0, 140) : base;
+}
+
+function toolFailureKey(name, args = {}) {
+  return name + "::" + JSON.stringify({
+    path: args.path || null,
+    command: args.command || null,
+    searchTerm: args.searchTerm || null,
+    cwd: args.cwd || null
+  });
+}
+
+
 const DEVELOPMENT_RE =
   /\b(add|change|modify|edit|update|fix|implement|create|remove|delete|refactor|rewrite|build|develop|code|coding)\b/i;
 const INVESTIGATION_RE =
@@ -186,6 +235,9 @@ function buildSystemPrompt({ task, mode, phase, plan, workspace, state }) {
     "For investigation-only tasks: do not modify files. Gather evidence, trace the implementation, and answer only when the evidence judge agrees the requested question can be answered.",
     "",
     "For implementation tasks: the task is not complete merely because a file changed. It requires relevant verification, independent review, and final saved-file verification.",
+    "For self-development tasks: you are explicitly allowed to improve Cody/Tarvis agent code inside the approved workspace. Treat agent/agent.js, agent/taskStore.js, agent/toolRegistry.js and related agent files as normal source code.",
+    "For self-development tasks: never remove or weaken the user stop mechanism, workspace restrictions, destructive-command protection, authentication, or verification gates just to make a task easier.",
+    "When a tool fails, diagnose the evidence. Do not repeat the exact same failed action blindly. After repeated failure, choose a different approach or explain the blocker."
   ].join("\n");
 }
 
@@ -427,7 +479,12 @@ async function runAgent(task, options = {}) {
       changedFiles: unique(state.changedFiles),
       inspectedFiles: unique(state.inspectedFiles),
     });
-    await event("step_started", { step: runSteps, maxSteps: runBudget });
+    await event("step_started", {
+      step: runSteps,
+      maxSteps: runBudget,
+      activity: phaseActivity(state.phase),
+      message: phaseActivity(state.phase)
+    });
 
     const compacted = await compactMessages(messages, task, state);
     messages.splice(0, messages.length, ...compacted);
@@ -551,7 +608,12 @@ async function runAgent(task, options = {}) {
 
       if (!name) continue;
 
-      await event("tool_started", { tool: name, path: args.path || null });
+      await event("tool_started", {
+        tool: name,
+        path: args.path || null,
+        activity: toolActivity(name, args),
+        message: toolActivity(name, args)
+      });
       let result;
 
       if (
@@ -576,21 +638,55 @@ async function runAgent(task, options = {}) {
       }
 
       if (result === undefined) {
-        try {
-          throwIfStopRequested();
-          result = await executeRegisteredTool(name, args, { signal: abortController.signal });
-          throwIfStopRequested();
-        } catch (error) {
+        const failureKey = toolFailureKey(name, args);
+        const priorFailures = Number(((state.controllerState || {}).toolFailureCounts || {})[failureKey] || 0);
+
+        if (priorFailures >= 2) {
+          result = {
+            blocked: true,
+            repeatedFailure: true,
+            reason: "This exact tool action already failed twice. Cody must choose a different approach instead of repeating it blindly."
+          };
+          state.lastError = result.reason;
+          await event("tool_blocked", {
+            tool: name,
+            reason: result.reason,
+            activity: "Changing approach after repeated failure",
+            message: result.reason
+          });
+        } else {
+          try {
+            throwIfStopRequested();
+            result = await executeRegisteredTool(name, args, { signal: abortController.signal });
+            throwIfStopRequested();
+          } catch (error) {
           if (error.code === "CODY_STOPPED" || abortController.signal.aborted) {
             throw error;
           }
           result = { error: error.message };
           state.lastError = error.message;
-          await event("tool_failed", { tool: name, error: error.message });
+          await event("tool_failed", {
+            tool: name,
+            error: error.message,
+            activity: "Diagnosing failed tool action",
+            message: error.message
+          });
+          }
         }
-      }
 
       const resultText = clip(result);
+      const failureKey = toolFailureKey(name, args);
+      const failureCounts = { ...((state.controllerState || {}).toolFailureCounts || {}) };
+      if (result?.error || result?.blocked) {
+        failureCounts[failureKey] = (failureCounts[failureKey] || 0) + 1;
+      } else {
+        delete failureCounts[failureKey];
+      }
+      state.controllerState = {
+        ...(state.controllerState || {}),
+        toolFailureCounts: failureCounts
+      };
+
       messages.push({
         role: "tool",
         tool_name: name,
@@ -659,6 +755,7 @@ async function runAgent(task, options = {}) {
 
       await patch({
         phase: state.phase,
+        lastAction: phaseActivity(state.phase),
         changedFiles: unique(state.changedFiles),
         inspectedFiles: unique(state.inspectedFiles),
         tests: state.tests,
@@ -667,7 +764,14 @@ async function runAgent(task, options = {}) {
         lastToolResult: resultText,
         lastError: state.lastError || null,
       });
-      await event("tool_completed", { tool: name, path: args.path || null });
+      await event("tool_completed", {
+        tool: name,
+        path: args.path || null,
+        activity: result?.error || result?.blocked
+          ? "Tool action did not succeed; Cody is reassessing"
+          : toolActivity(name, args),
+        message: result?.error || result?.reason || toolActivity(name, args)
+      });
     }
 
     // Review is deliberately separate from the implementing model turn.
