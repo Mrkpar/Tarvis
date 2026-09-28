@@ -74,6 +74,10 @@ function toolFailureKey(name, args = {}) {
   });
 }
 
+function isCodingWorkerTimeout(error) {
+  return /Coding worker request timed out/i.test(String(error?.message || error || ""));
+}
+
 
 const DEVELOPMENT_RE =
   /\b(add|change|modify|edit|update|fix|implement|create|remove|delete|refactor|rewrite|build|develop|code|coding)\b/i;
@@ -688,6 +692,31 @@ async function runAgent(task, options = {}) {
         toolFailureCounts: failureCounts
       };
 
+      await patch({ controllerState: state.controllerState });
+
+      if (result?.error && isCodingWorkerTimeout(result)) {
+        const timeoutCount = Number(state.controllerState.codingWorkerTimeouts || 0) + 1;
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          codingWorkerTimeouts: timeoutCount
+        };
+        await patch({ controllerState: state.controllerState });
+
+        if (timeoutCount >= 2) {
+          return finish(
+            "paused",
+            "Cody paused because the coding worker timed out twice. The worker/Shadow connection needs to be checked before Cody can safely continue.",
+            "FIX"
+          );
+        }
+      } else if (!result?.error) {
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          codingWorkerTimeouts: 0
+        };
+        await patch({ controllerState: state.controllerState });
+      }
+
       messages.push({
         role: "tool",
         tool_name: name,
@@ -764,15 +793,17 @@ async function runAgent(task, options = {}) {
         lastTool: name,
         lastToolResult: resultText,
         lastError: state.lastError || null,
+        controllerState: state.controllerState,
       });
-      await event("tool_completed", {
-        tool: name,
-        path: args.path || null,
-        activity: result?.error || result?.blocked
-          ? "Tool action did not succeed; Cody is reassessing"
-          : toolActivity(name, args),
-        message: result?.error || result?.reason || toolActivity(name, args)
-      });
+
+      if (!result?.error && !result?.blocked) {
+        await event("tool_completed", {
+          tool: name,
+          path: args.path || null,
+          activity: toolActivity(name, args),
+          message: toolActivity(name, args)
+        });
+      }
     }
 
     // Review is deliberately separate from the implementing model turn.
