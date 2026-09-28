@@ -779,6 +779,7 @@ const codyLogCopyButton = document.getElementById("cody-log-copy-button");
 const codyLogClearButton = document.getElementById("cody-log-clear-button");
 let codyLogTimer = null;
 let codyLogClearedAt = Number(sessionStorage.getItem("tarvis-cody-log-cleared-at") || 0);
+let codyLogViewCleared = false;
 let codyLogPlainText = "";
 
 function stopCodyLogPolling() {
@@ -926,8 +927,12 @@ function renderCodyLog(task) {
   }
 }
 
-async function loadCodyLog() {
+async function loadCodyLog(forceRender = false) {
   if (!codyLog || !auth.currentUser) return;
+
+  if (codyLogViewCleared && !forceRender) {
+    return;
+  }
 
   try {
     const token = await auth.currentUser.getIdToken();
@@ -960,18 +965,42 @@ async function loadCodyLog() {
 function startCodyLogPolling() {
   stopCodyLogPolling();
   loadCodyLog();
-  codyLogTimer = setInterval(loadCodyLog, 1500);
+  codyLogTimer = setInterval(() => loadCodyLog(false), 1500);
 }
 
 async function copyCodyLog() {
-  if (!codyLogPlainText) {
-    await loadCodyLog();
+  if (!codyLogPlainText && !codyLogViewCleared) {
+    await loadCodyLog(true);
   }
 
-  if (!codyLogPlainText) return;
+  if (!codyLogPlainText) {
+    if (codyLogCopyButton) {
+      const original = codyLogCopyButton.textContent;
+      codyLogCopyButton.textContent = "Nothing to Copy";
+      setTimeout(() => {
+        codyLogCopyButton.textContent = original;
+      }, 1200);
+    }
+    return;
+  }
 
   try {
-    await navigator.clipboard.writeText(codyLogPlainText);
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(codyLogPlainText);
+    } else {
+      const helper = document.createElement("textarea");
+      helper.value = codyLogPlainText;
+      helper.style.position = "fixed";
+      helper.style.left = "-9999px";
+      helper.style.top = "0";
+      document.body.appendChild(helper);
+      helper.focus();
+      helper.select();
+      const copied = document.execCommand("copy");
+      helper.remove();
+      if (!copied) throw new Error("Clipboard copy was blocked by the browser.");
+    }
+
     const original = codyLogCopyButton.textContent;
     codyLogCopyButton.textContent = "Copied";
     setTimeout(() => {
@@ -979,17 +1008,25 @@ async function copyCodyLog() {
     }, 1200);
   } catch (error) {
     console.error("Could not copy Cody log:", error);
+    const original = codyLogCopyButton.textContent;
+    codyLogCopyButton.textContent = "Copy Failed";
+    setTimeout(() => {
+      codyLogCopyButton.textContent = original;
+    }, 1500);
   }
 }
 
 function clearCodyLogView() {
   codyLogClearedAt = Date.now();
+  codyLogViewCleared = true;
   sessionStorage.setItem("tarvis-cody-log-cleared-at", String(codyLogClearedAt));
   codyLogPlainText = "";
   if (codyLog) {
     codyLog.innerHTML = '<div class="cody-log-empty">Log cleared from this screen. Persistent Cody history was not deleted.</div>';
   }
 }
+
+
 
 if (homeNavButton) {
   homeNavButton.addEventListener("click", showHome);
@@ -1004,7 +1041,12 @@ if (codyLogNavButton) {
 }
 
 if (codyLogRefreshButton) {
-  codyLogRefreshButton.addEventListener("click", loadCodyLog);
+  codyLogRefreshButton.addEventListener("click", () => {
+    codyLogViewCleared = false;
+    codyLogClearedAt = 0;
+    sessionStorage.removeItem("tarvis-cody-log-cleared-at");
+    loadCodyLog(true);
+  });
 }
 
 if (codyLogCopyButton) {
