@@ -1210,8 +1210,16 @@ async function runDeploymentAction(action) {
 
 if (deploymentButtons[0]) deploymentButtons[0].addEventListener("click", () => runDeploymentAction("pull"));
 if (deploymentButtons[1]) deploymentButtons[1].addEventListener("click", () => runDeploymentAction("hosting"));
-if (deploymentButtons[2]) deploymentButtons[2].addEventListener("click", () => runDeploymentAction("restart"));
-if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => runDeploymentAction("all"));
+if (deploymentButtons[2]) deploymentButtons[2].addEventListener("click", () => {
+  if (window.confirm("Restart the Tarvis worker on Berry now?")) {
+    runDeploymentAction("restart");
+  }
+});
+if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => {
+  if (window.confirm("Pull main, deploy the website, and restart Berry now?")) {
+    runDeploymentAction("all");
+  }
+});
 
 async function loadTarvisVersion() {
   const versionElement = document.getElementById("sidebar-version");
