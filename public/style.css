@@ -1426,17 +1426,40 @@ main {
 }
 
 .cody-log-action {
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.04);
-  color: inherit;
-  border-radius: 7px;
-  padding: 7px 11px;
+  min-height: 38px;
+  border: 1px solid var(--border-bright);
+  border-radius: 9px;
+  background: rgba(85, 201, 232, 0.08);
+  color: var(--blue-bright);
+  padding: 0 13px;
   cursor: pointer;
   font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 14px rgba(85, 201, 232, 0.04);
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    transform 0.1s;
 }
 
 .cody-log-action:hover {
-  background: rgba(255,255,255,0.08);
+  background: rgba(85, 201, 232, 0.16);
+  border-color: var(--blue);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(85, 201, 232, 0.12);
+}
+
+.cody-log-action:active {
+  transform: translateY(1px);
+}
+
+.cody-log-action:focus-visible {
+  outline: 2px solid var(--blue-bright);
+  outline-offset: 2px;
 }
 
 .cody-log-entry.is-error .cody-log-marker {
@@ -1456,6 +1479,25 @@ main {
   overflow-wrap: anywhere;
 }
 
+.cody-log-time {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-bright);
+  letter-spacing: 0.02em;
+  padding-top: 1px;
+}
+
+.sidebar-version {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--blue-bright);
+  letter-spacing: 0.08em;
+}
+
+.sidebar-version span {
+  color: var(--blue-bright);
+}
+
 @media (max-width: 600px) {
   .cody-log-actions {
     width: 100%;
@@ -1463,5 +1505,13 @@ main {
 
   .cody-log-action {
     flex: 1 1 auto;
+  }
+
+  .cody-log-time {
+    font-size: 12px;
+  }
+
+  .sidebar-version {
+    font-size: 11px;
   }
 }
