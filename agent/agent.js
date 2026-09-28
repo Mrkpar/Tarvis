@@ -673,6 +673,7 @@ async function runAgent(task, options = {}) {
           });
           }
         }
+      }
 
       const resultText = clip(result);
       const failureKey = toolFailureKey(name, args);
