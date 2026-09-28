@@ -1515,3 +1515,104 @@ main {
     font-size: 11px;
   }
 }
+
+
+/* --------------------------------------------------
+   Owner deployment controls
+-------------------------------------------------- */
+
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.settings-content {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 35px 42px 55px;
+}
+
+.settings-card {
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(13, 34, 44, 0.55);
+  box-shadow: 0 15px 45px var(--shadow);
+}
+
+.settings-card-label {
+  margin-bottom: 8px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--blue-dim);
+}
+
+.settings-card h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.settings-description {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.deployment-status {
+  margin-top: 22px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--blue-bright);
+  background: rgba(85, 201, 232, 0.05);
+  font-size: 12px;
+}
+
+.deployment-output {
+  min-height: 70px;
+  max-height: 280px;
+  margin-top: 10px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text-muted);
+  font: 11px/1.5 "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  white-space: pre-wrap;
+}
+
+.deployment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.deployment-actions .cody-log-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.deployment-primary {
+  border-color: var(--blue);
+  background: rgba(85, 201, 232, 0.15);
+}
+
+@media (max-width: 600px) {
+  .settings-content {
+    padding: 20px 14px 30px;
+  }
+
+  .settings-card {
+    padding: 20px;
+  }
+
+  .deployment-actions .cody-log-action {
+    flex: 1 1 100%;
+  }
+}
