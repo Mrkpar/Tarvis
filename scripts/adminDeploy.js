@@ -6,8 +6,18 @@ const ROOT = path.resolve(__dirname, "..");
 const FIREBASE_PROJECT = "tarvis-d3194";
 const SERVICE = "tarvis";
 const CREDENTIALS = path.join(ROOT, "credentials", "firebase-service-account.json");
+const STATUS_DIR = path.join(require("os").homedir(), ".tarvis");
+const STATUS_FILE = path.join(STATUS_DIR, "deploy-status.json");
 
 const ALLOWED_ACTIONS = new Set(["pull", "hosting", "restart", "all"]);
+
+function writeStatus(data) {
+  fs.mkdirSync(STATUS_DIR, { recursive: true });
+  fs.writeFileSync(STATUS_FILE, JSON.stringify({
+    ...data,
+    updatedAt: new Date().toISOString(),
+  }, null, 2));
+}
 
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -95,6 +105,14 @@ async function main() {
 
   const results = [];
 
+  writeStatus({
+    state: "running",
+    action,
+    startedAt: new Date().toISOString(),
+    build: shortSha(),
+    results: [],
+  });
+
   try {
     if (action === "pull" || action === "all") {
       const result = await pull();
@@ -128,21 +146,35 @@ async function main() {
       });
     }
 
-    console.log(JSON.stringify({
+    const payload = {
       success: true,
       action,
       build: shortSha(),
       results,
-    }));
+    };
+
+    writeStatus({
+      state: "completed",
+      ...payload,
+    });
+
+    console.log(JSON.stringify(payload));
   } catch (error) {
-    console.error(JSON.stringify({
+    const payload = {
       success: false,
       action,
       build: shortSha(),
       error: error.message,
       stdout: error.stdout || "",
       stderr: error.stderr || "",
-    }));
+    };
+
+    writeStatus({
+      state: "failed",
+      ...payload,
+    });
+
+    console.error(JSON.stringify(payload));
     process.exitCode = 1;
   }
 }
