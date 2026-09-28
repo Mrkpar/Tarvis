@@ -1091,6 +1091,128 @@ if (codyLogClearButton) {
   codyLogClearButton.addEventListener("click", clearCodyLogView);
 }
 
+
+function showSettings() {
+  stopCodyLogPolling();
+  if (homeView) homeView.style.display = "none";
+  if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "none";
+  if (settingsView) settingsView.style.display = "flex";
+
+  if (homeNavButton) homeNavButton.classList.remove("active");
+  if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
+  if (settingsNavButton) settingsNavButton.classList.add("active");
+
+  updateDeploymentStatus();
+}
+
+if (settingsNavButton) {
+  settingsNavButton.addEventListener("click", showSettings);
+}
+
+function setDeploymentBusy(busy) {
+  deploymentButtons.forEach((button) => {
+    if (button) button.disabled = busy;
+  });
+}
+
+function renderDeploymentStatus(data) {
+  if (!deploymentStatus) return;
+
+  const state = String(data?.state || "idle").toUpperCase();
+  deploymentStatus.textContent = state === "RUNNING"
+    ? "Deployment in progress..."
+    : state === "COMPLETED"
+      ? "Last deployment completed successfully."
+      : state === "FAILED"
+        ? "Last deployment failed."
+        : "Ready for deployment.";
+
+  if (deploymentOutput) {
+    if (Array.isArray(data?.results)) {
+      deploymentOutput.textContent = data.results
+        .map(item => "[" + String(item.action || "").toUpperCase() + "]\\n" + String(item.output || ""))
+        .join("\\n\\n");
+    } else if (data?.error) {
+      deploymentOutput.textContent = String(data.error);
+    } else {
+      deploymentOutput.textContent = "";
+    }
+  }
+}
+
+async function updateDeploymentStatus() {
+  if (!ownerDeploymentSection || !tarvisPermissions?.owner || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/deploy/status", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read deployment status.");
+    renderDeploymentStatus(data);
+    setDeploymentBusy(data.state === "running");
+  } catch (error) {
+    console.error("Deployment status error:", error);
+    if (deploymentStatus) deploymentStatus.textContent = "Deployment controls unavailable.";
+  }
+}
+
+async function runDeploymentAction(action) {
+  if (!auth.currentUser || !tarvisPermissions?.owner) return;
+
+  try {
+    setDeploymentBusy(true);
+    if (deploymentStatus) deploymentStatus.textContent = "Starting " + action + "...";
+    if (deploymentOutput) deploymentOutput.textContent = "";
+
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/deploy", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ action })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not start deployment.");
+
+    if (deploymentStatus) deploymentStatus.textContent = data.message || "Deployment started.";
+
+    for (let attempt = 0; attempt < 360; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      try {
+        const statusToken = await auth.currentUser.getIdToken(true);
+        const statusResponse = await fetch(API_BASE_URL + "/admin/deploy/status", {
+          headers: { "Authorization": "Bearer " + statusToken }
+        });
+        if (!statusResponse.ok) continue;
+        const status = await statusResponse.json();
+        renderDeploymentStatus(status);
+        if (status.state === "completed" || status.state === "failed") {
+          break;
+        }
+      } catch (pollError) {
+        console.warn("Deployment status polling:", pollError);
+      }
+    }
+  } catch (error) {
+    console.error("Deployment error:", error);
+    if (deploymentStatus) deploymentStatus.textContent = "Deployment failed: " + error.message;
+  } finally {
+    setDeploymentBusy(false);
+    updateDeploymentStatus();
+  }
+}
+
+if (deploymentButtons[0]) deploymentButtons[0].addEventListener("click", () => runDeploymentAction("pull"));
+if (deploymentButtons[1]) deploymentButtons[1].addEventListener("click", () => runDeploymentAction("hosting"));
+if (deploymentButtons[2]) deploymentButtons[2].addEventListener("click", () => runDeploymentAction("restart"));
+if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => runDeploymentAction("all"));
+
 async function loadTarvisVersion() {
   const versionElement = document.getElementById("sidebar-version");
   const buildElement = document.getElementById("sidebar-build");
