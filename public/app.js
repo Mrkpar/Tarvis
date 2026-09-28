@@ -298,14 +298,9 @@ function updateGateControlButtons() {
 
   const commandBusy = Boolean(gateCommandTimeout || gateCommandUnsubscribe);
 
-  gateOpenButton.disabled =
-    commandBusy || gateCurrentStatus !== "closed";
-
-  gateCloseButton.disabled =
-    commandBusy || gateCurrentStatus !== "open";
-
-  partialGateButton.disabled =
-    commandBusy || gateCurrentStatus !== "closed";
+  gateOpenButton.disabled = commandBusy;
+  gateCloseButton.disabled = commandBusy;
+  partialGateButton.disabled = commandBusy;
 }
 
 function setGateCurrentStatus(status) {
@@ -340,14 +335,6 @@ async function sendGateCommand(action) {
 
   if (!user) {
     gateStatus.textContent = "Not signed in.";
-    return;
-  }
-
-  if (
-    (action === "open" && gateCurrentStatus !== "closed") ||
-    (action === "close" && gateCurrentStatus !== "open") ||
-    (action === "partial" && gateCurrentStatus !== "closed")
-  ) {
     return;
   }
 
