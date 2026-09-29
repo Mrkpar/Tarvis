@@ -409,6 +409,10 @@ async function runAgent(task, options = {}) {
       role: "user",
       content: "OWNER DECISION / ANSWER: " + String(options.ownerAnswer).slice(0, 6000)
     }] : []),
+    ...(options.architectAnswer ? [{
+      role: "user",
+      content: "EXTERNAL ARCHITECT ANSWER / HUMAN BRIDGE: " + String(options.architectAnswer).slice(0, 12000)
+    }] : []),
   ];
 
   const event = async (type, data = {}) => {
@@ -513,6 +517,36 @@ async function runAgent(task, options = {}) {
         plan: state.plan,
         diff,
       });
+
+      if (architect.manual) {
+        const manualHelp = {
+          ...help,
+          status: "needs_help",
+          controller: "human_bridge",
+          packet: architect.packet,
+          architect,
+          resolvedAt: null,
+        };
+        state.architectHelp = manualHelp;
+        await patch({
+          status: "needs_help",
+          phase: "FIX",
+          architectHelp: manualHelp,
+          controllerState: state.controllerState,
+          lastAction: "needs_human_architect_input",
+          lastError: reason,
+        });
+        await event("architect_human_bridge_requested", {
+          activity: "Tarvis needs an external AI answer",
+          message: "Tarvis prepared an Architect consultation packet. The human operator is the bridge.",
+          question: help.question,
+          packet: architect.packet,
+          help: manualHelp,
+        });
+        await syncKeepAwake(false);
+        if (taskId) activeTaskControllers.delete(taskId);
+        return architect.packet;
+      }
 
       const interventions = Number(current.architectInterventions || 0) + 1;
       state.controllerState = {
