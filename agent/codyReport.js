@@ -34,7 +34,7 @@ function buildTaskReport(state = {}) {
   };
 
   report.markdown = [
-    "### Cody Task Report",
+    "### Tarvis Task Report",
     "",
     "- **Task:** " + bullet(report.task),
     "- **Status:** " + (report.status === "completed" ? "✅ Completed" : "⚠️ " + report.status),
@@ -49,12 +49,12 @@ function buildTaskReport(state = {}) {
     "**Difficulties**",
     list(report.difficulties, "No blocking difficulties recorded."),
     "",
-    "**Cody improvements / candidates**",
-    list(report.improvementCandidates, "No Cody improvement candidate was identified."),
+    "**Tarvis improvements / candidates**",
+    list(report.improvementCandidates, "No Tarvis improvement candidate was identified."),
     "",
     "**Result**",
     report.status === "completed"
-      ? "- The task passed Cody's verification, independent review, and final saved-file verification."
+      ? "- The task passed Tarvis's verification, independent review, and final saved-file verification."
       : "- The task was not declared complete; the persistent task state contains the evidence needed to continue."
   ].join("\n");
 
