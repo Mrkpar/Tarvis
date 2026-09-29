@@ -815,6 +815,53 @@ async function runAgent(task, options = {}) {
         state.lastError = "Stopped by user.";
         await patch({ status: "paused", lastError: state.lastError, lastAction: "stopped_by_user", phase: state.phase });
         await event("task_stopped", { message: "Cody stopped by user." });
+
+        if (taskId) {
+          try {
+            const stoppedTask = loadTask(taskId);
+            const report = await persistAndUploadStoppedTask(taskId, stoppedTask);
+
+            await event("task_report_upload", {
+              uploaded: Boolean(report.uploaded),
+              skipped: Boolean(report.skipped),
+              repository: report.repository || null,
+              branch: report.branch || null,
+              path: report.path || null,
+              commitSha: report.commitSha || null,
+              localPath: report.localPath || null,
+              statusCode: report.statusCode || null,
+              error: report.error || null,
+              reason: report.reason || null,
+              message: report.uploaded
+                ? "Stopped task report uploaded to GitHub."
+                : report.skipped
+                  ? "Stopped task report upload skipped."
+                  : "Stopped task report upload failed.",
+            });
+
+            if (report.uploaded) {
+              console.log(
+                "[TARVIS TASK REPORT] Uploaded stopped task:",
+                report.repository + "/" + report.path,
+                report.commitSha ? "(" + report.commitSha.slice(0, 7) + ")" : ""
+              );
+            } else if (report.skipped) {
+              console.warn("[TARVIS TASK REPORT] Upload skipped:", report.reason);
+            } else {
+              console.error(
+                "[TARVIS TASK REPORT] Upload failed:",
+                report.error,
+                report.statusCode ? "(HTTP " + report.statusCode + ")" : ""
+              );
+            }
+          } catch (reportError) {
+            console.error(
+              "[TARVIS TASK REPORT] Could not persist/upload stopped task:",
+              reportError.message
+            );
+          }
+        }
+
         await syncKeepAwake(false);
         if (taskId) activeTaskControllers.delete(taskId);
         return "Cody stopped by user.";
