@@ -1310,6 +1310,24 @@ async function runAgent(task, options = {}) {
           const stoppedTask = loadTask(taskId);
           const report = await persistAndUploadStoppedTask(taskId, stoppedTask);
 
+          await event("task_report_upload", {
+            uploaded: Boolean(report.uploaded),
+            skipped: Boolean(report.skipped),
+            repository: report.repository || null,
+            branch: report.branch || null,
+            path: report.path || null,
+            commitSha: report.commitSha || null,
+            localPath: report.localPath || null,
+            statusCode: report.statusCode || null,
+            error: report.error || null,
+            reason: report.reason || null,
+            message: report.uploaded
+              ? "Stopped task report uploaded to GitHub."
+              : report.skipped
+                ? "Stopped task report upload skipped."
+                : "Stopped task report upload failed.",
+          });
+
           if (report.uploaded) {
             console.log(
               "[TARVIS TASK REPORT] Uploaded stopped task:",
@@ -1319,7 +1337,11 @@ async function runAgent(task, options = {}) {
           } else if (report.skipped) {
             console.warn("[TARVIS TASK REPORT] Upload skipped:", report.reason);
           } else {
-            console.error("[TARVIS TASK REPORT] Upload failed:", report.error);
+            console.error(
+              "[TARVIS TASK REPORT] Upload failed:",
+              report.error,
+              report.statusCode ? "(HTTP " + report.statusCode + ")" : ""
+            );
           }
         } catch (reportError) {
           console.error(
