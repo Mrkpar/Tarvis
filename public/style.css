@@ -1834,31 +1834,49 @@ main {
   flex-wrap: wrap;
 }
 
+/* Tarvis log/settings buttons intentionally match the Home light controls. */
 .tarvis-log-action {
-  min-height: 38px;
-  border: 1px solid var(--border-bright);
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 8px;
+  margin-bottom: 0;
+  border: 1px solid transparent;
   border-radius: 9px;
-  background: rgba(85, 201, 232, 0.08);
-  color: var(--blue-bright);
-  padding: 0 13px;
-  cursor: pointer;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-dim);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  box-shadow: 0 0 14px rgba(85, 201, 232, 0.04);
-  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.1s;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: none;
+  letter-spacing: normal;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    transform 0.1s;
 }
 
 .tarvis-log-action:hover {
-  background: rgba(85, 201, 232, 0.16);
-  border-color: var(--blue);
-  color: #ffffff;
-  box-shadow: 0 0 18px rgba(85, 201, 232, 0.12);
+  background: rgba(85, 201, 232, 0.08);
+  border-color: var(--border);
+  color: var(--blue-bright);
+  box-shadow: none;
 }
 
 .tarvis-log-action:active {
   transform: translateY(1px);
+}
+
+.tarvis-log-action:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .tarvis-log-action:focus-visible {
@@ -1976,5 +1994,32 @@ main {
 
   .tarvis-log-time {
     font-size: 12px;
+  }
+}
+
+
+/* Keep log content aligned with the main dashboard/settings content. */
+.tarvis-log-toolbar {
+  padding-left: max(42px, calc((100% - 1050px) / 2 + 42px));
+  padding-right: max(42px, calc((100% - 1050px) / 2 + 42px));
+}
+
+.tarvis-log {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding-left: 42px;
+  padding-right: 42px;
+}
+
+@media (max-width: 600px) {
+  .tarvis-log-toolbar {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .tarvis-log {
+    padding-left: 18px;
+    padding-right: 18px;
   }
 }
