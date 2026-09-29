@@ -1153,7 +1153,7 @@ function showHome() {
 function showChat() {
   stopCodyLogPolling();
   if (homeView) homeView.style.display = "none";
-  if (chatView) chatView.style.display = "block";
+  if (chatView) chatView.style.display = "flex";
   if (codyLogView) codyLogView.style.display = "none";
   if (settingsView) settingsView.style.display = "none";
 
