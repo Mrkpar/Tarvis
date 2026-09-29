@@ -2544,7 +2544,6 @@ Fixed desktop application viewport
   }
 
   .main-content {
-    inset-left: 190px;
     left: 190px;
   }
 }
