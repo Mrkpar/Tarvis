@@ -41,18 +41,22 @@ function renderCodyLiveStatus(task) {
   if (!codyLiveStatus) return;
   const running = task && task.status === "running";
   const stopping = task && task.status === "stopping";
-  const active = running || stopping;
+  const needsHelp = task && task.status === "needs_help";
+  const active = running || stopping || needsHelp;
   codyLiveStatus.style.display = active ? "flex" : "none";
   if (!active) return;
   const step = Number(task.step || 0);
   const max = Number(task.maxSteps || 0);
   codyLiveStep.textContent = max ? "Step " + step + " / " + max : "Step " + step;
-  codyLiveActivity.textContent =
-    task.currentActivity ||
-    task.lastEvent?.activity ||
-    task.lastEvent?.message ||
-    task.lastAction ||
-    "Working...";
+  codyLiveActivity.textContent = needsHelp
+    ? "Needs architect review: " + (task.architectHelp?.reason || "Cody needs help before continuing.")
+    : (
+      task.currentActivity ||
+      task.lastEvent?.activity ||
+      task.lastEvent?.message ||
+      task.lastAction ||
+      "Working..."
+    );
 }
 
 async function pollCodyLiveStatus() {
