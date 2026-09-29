@@ -45,7 +45,6 @@ Type=oneshot
 User=$TARVIS_USER
 WorkingDirectory=$REPO_DIR
 ExecStart=$NODE_BIN $REPO_DIR/scripts/adminDeploy.js hosting
-NoNewPrivileges=true
 PrivateTmp=true
 EOF
 
@@ -58,7 +57,6 @@ Type=oneshot
 User=$TARVIS_USER
 WorkingDirectory=$REPO_DIR
 ExecStart=$NODE_BIN $REPO_DIR/scripts/adminDeploy.js restart
-NoNewPrivileges=true
 PrivateTmp=true
 EOF
 
@@ -73,7 +71,6 @@ Type=oneshot
 User=$TARVIS_USER
 WorkingDirectory=$REPO_DIR
 ExecStart=$NODE_BIN $REPO_DIR/scripts/adminDeploy.js all
-NoNewPrivileges=true
 PrivateTmp=true
 EOF
 
