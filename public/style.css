@@ -1755,3 +1755,52 @@ main {
     font-size: 12px;
   }
 }
+
+/* ===== CODY LOG LAYOUT FIX ===== */
+
+.cody-log-view {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cody-log-toolbar {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.cody-log-toolbar > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cody-log-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cody-log-actions {
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.cody-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+@media (max-width: 700px) {
+  .cody-log-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .cody-log-actions {
+    width: 100%;
+  }
+}
+
