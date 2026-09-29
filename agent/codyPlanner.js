@@ -1,7 +1,7 @@
 const { Ollama } = require("ollama");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
-const MODEL = process.env.TARVIS_CODY_MODEL || "qwen3:8b";
+const MODEL = process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
 const ollama = new Ollama({ host });
 
 function fallbackSpec(task, mode, workspace) {
@@ -75,7 +75,7 @@ async function buildTaskSpec(task, mode, workspace) {
       constraints: Array.isArray(parsed.constraints) && parsed.constraints.length ? parsed.constraints : fallback.constraints
     };
   } catch (error) {
-    console.warn("[CODY] Planner unavailable; using deterministic fallback:", error.message);
+    console.warn("[TARVIS] Planner unavailable; using deterministic fallback:", error.message);
     return fallback;
   }
 }
