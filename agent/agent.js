@@ -307,7 +307,7 @@ async function compactMessages(messages, task, state) {
     const response = await ollama.chat({
       model: MODEL,
       think: false,
-      options: { temperature: 0.1, num_predict: 700 },
+      options: { temperature: 0.1, num_predict: 700, num_ctx: 8192 },
       messages: [
         {
           role: "system",
@@ -559,7 +559,9 @@ async function runAgent(task, options = {}) {
         messages,
         tools: toolsForStep,
         think: THINK,
-        options: mode === "investigation" ? { num_predict: 300 } : { num_predict: 700 },
+        options: mode === "investigation"
+          ? { num_predict: 300, num_ctx: 8192 }
+          : { num_predict: 700, num_ctx: 8192 },
       });
       throwIfStopRequested();
     } catch (error) {
