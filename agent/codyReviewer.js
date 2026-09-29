@@ -1,7 +1,7 @@
 const { Ollama } = require("ollama");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
-const MODEL = process.env.TARVIS_CODY_REVIEW_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
+const MODEL = process.env.TARVIS_REVIEW_MODEL || process.env.TARVIS_CODY_REVIEW_MODEL || process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
 const ollama = new Ollama({ host });
 
 function parseJson(text) {
@@ -24,7 +24,7 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
           role: "system",
           content:
             "You are an independent code reviewer. Review only the supplied task, acceptance criteria, baseline diff, current diff, " +
-            "changed files and test evidence. Treat the baseline diff as pre-existing user work and do not blame it on Cody. Do not invent repository facts. Look for correctness bugs, missed acceptance " +
+            "changed files and test evidence. Treat the baseline diff as pre-existing user work and do not blame it on Tarvis. Do not invent repository facts. Look for correctness bugs, missed acceptance " +
             "criteria, regressions, unnecessary scope, missing verification, and unsafe behavior. Return JSON only: " +
             "{approved:boolean, issues:string[], requiredFixes:string[], strengths:string[], improvementCandidates:string[]}. " +
             "Approve only when the evidence supports completion."
@@ -54,7 +54,7 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
       improvementCandidates: Array.isArray(parsed.improvementCandidates) ? parsed.improvementCandidates : []
     };
   } catch (error) {
-    console.warn("[CODY] Review failed:", error.message);
+    console.warn("[TARVIS] Review failed:", error.message);
     return { approved: false, issues: ["Independent review failed: " + error.message], requiredFixes: ["Retry the review before declaring the task complete."], strengths: [], improvementCandidates: [] };
   }
 }
