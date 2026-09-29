@@ -1125,12 +1125,13 @@ async function runAgent(task, options = {}) {
           recentToolCalls: []
         };
         if (reassessments >= MAX_REASSESSMENTS_BEFORE_HELP) {
-          return escalateToArchitect(
+          const architectResult = await escalateToArchitect(
             reason + " It has already reassessed " + (reassessments - 1) + " time(s) without resolving the blocker.",
             {
-              question: "What architectural approach should Cody take next?",
+              question: "What architectural approach should Tarvis take next?",
             }
           );
+          if (architectResult) return architectResult;
         }
         state.lastError = reason + " Cody must reassess before continuing.";
         state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
@@ -1189,12 +1190,13 @@ async function runAgent(task, options = {}) {
             improvementCandidates: state.improvementCandidates
           });
           if (repeatedReviewCount >= 2) {
-            return escalateToArchitect(
+            const architectResult = await escalateToArchitect(
               "The independent reviewer rejected the implementation twice.",
               {
-                question: "Please decide which review finding should drive the next implementation change and whether Cody itself needs an improvement.",
+                question: "Please decide which review finding should drive the next implementation change and whether Tarvis itself needs an improvement.",
               }
             );
+            if (architectResult) return architectResult;
           }
           messages.push({
             role: "user",
