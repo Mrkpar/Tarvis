@@ -18,7 +18,7 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
       model: MODEL,
       think: false,
       format: "json",
-      options: { temperature: 0.1, num_predict: 1000 },
+      options: { temperature: 0.1, num_predict: 1000, num_ctx: 8192 },
       messages: [
         {
           role: "system",
@@ -64,7 +64,7 @@ async function judgeInvestigation({ task, plan, evidence, inspectedFiles, lastAn
       model: MODEL,
       think: false,
       format: "json",
-      options: { temperature: 0.1, num_predict: 800 },
+      options: { temperature: 0.1, num_predict: 800, num_ctx: 8192 },
       messages: [
         {
           role: "system",
