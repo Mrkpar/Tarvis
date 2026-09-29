@@ -117,7 +117,7 @@ function restoreActiveTaskInChat(task) {
   const taskText = String(task.task || "").trim();
   if (!taskText) return;
 
-  const existingRestored = chat.querySelector("[data-restored-task-id="" + CSS.escape(String(task.id || "")) + ""]");
+  const existingRestored = chat.querySelector('[data-restored-task-id="' + CSS.escape(String(task.id || "")) + '"]');
   if (existingRestored) return;
 
   const message = document.createElement("div");
