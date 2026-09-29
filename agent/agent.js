@@ -14,6 +14,7 @@ const { buildTaskSpec } = require("./tarvisPlanner");
 const { reviewChanges, judgeInvestigation } = require("./tarvisReviewer");
 const { buildTaskReport } = require("./tarvisReport");
 const { askArchitect } = require("./architect");
+const { persistAndUploadStoppedTask } = require("./taskReportUpload");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
 const MODEL = process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
@@ -1303,6 +1304,31 @@ async function runAgent(task, options = {}) {
     if (error.code === "CODY_STOPPED" || abortController.signal.aborted) {
       await patch({ status: "paused", lastError: "Stopped by user.", lastAction: "stopped_by_user" });
       await event("task_stopped", { message: "Cody stopped by user." });
+
+      if (taskId) {
+        try {
+          const stoppedTask = loadTask(taskId);
+          const report = await persistAndUploadStoppedTask(taskId, stoppedTask);
+
+          if (report.uploaded) {
+            console.log(
+              "[TARVIS TASK REPORT] Uploaded stopped task:",
+              report.repository + "/" + report.path,
+              report.commitSha ? "(" + report.commitSha.slice(0, 7) + ")" : ""
+            );
+          } else if (report.skipped) {
+            console.warn("[TARVIS TASK REPORT] Upload skipped:", report.reason);
+          } else {
+            console.error("[TARVIS TASK REPORT] Upload failed:", report.error);
+          }
+        } catch (reportError) {
+          console.error(
+            "[TARVIS TASK REPORT] Could not persist/upload stopped task:",
+            reportError.message
+          );
+        }
+      }
+
       await syncKeepAwake(false);
       if (taskId) activeTaskControllers.delete(taskId);
       return "Cody stopped by user.";
