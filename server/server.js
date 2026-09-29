@@ -210,6 +210,23 @@ app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res
 
     console.log("[CHAT STREAM] Received:", question);
 
+    const pendingOwnerTask = listTasks().find((item) => item.status === "needs_owner");
+    if (pendingOwnerTask) {
+      const response = await askTarvisAgent(pendingOwnerTask.task, {
+        taskId: pendingOwnerTask.id,
+        maxSteps: pendingOwnerTask.maxSteps || undefined,
+        ownerAnswer: question,
+      });
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.write(`data: ${JSON.stringify(response)}\\n\\n`);
+      res.write(`data: [DONE]\\n\\n`);
+      res.end();
+      return;
+    }
+
     const normalizedQuestion = question
       .toLowerCase()
       .normalize("NFD")
