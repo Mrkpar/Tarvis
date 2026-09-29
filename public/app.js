@@ -112,12 +112,39 @@ if (form && input && chat) {
     message.innerHTML = `
       <div class="message-name">${sender}</div>
       <div class="message-text"></div>
+      ${sender === "Tarvis" ? `
+        <div class="tarvis-message-actions">
+          <button type="button" class="tarvis-copy-button" aria-label="Copy answer">
+            Copy answer
+          </button>
+        </div>
+      ` : ""}
     `;
 
     const textElement = message.querySelector(".message-text");
 
     if (sender === "Tarvis") {
       textElement.innerHTML = marked.parse(text);
+
+      const copyButton = message.querySelector(".tarvis-copy-button");
+
+      copyButton.addEventListener("click", async () => {
+        const answer = textElement.innerText || textElement.textContent || "";
+
+        try {
+          await navigator.clipboard.writeText(answer);
+          copyButton.textContent = "Copied";
+          setTimeout(() => {
+            copyButton.textContent = "Copy answer";
+          }, 1500);
+        } catch (error) {
+          console.error("Copy answer failed:", error);
+          copyButton.textContent = "Copy failed";
+          setTimeout(() => {
+            copyButton.textContent = "Copy answer";
+          }, 1500);
+        }
+      });
     } else {
       textElement.textContent = text;
     }
@@ -144,6 +171,9 @@ if (form && input && chat) {
     input.disabled = true;
 
     const tarvisMessage = addMessage("Tarvis", "Thinking...");
+    const tarvisCopyButton = tarvisMessage.querySelector(".tarvis-copy-button");
+    if (tarvisCopyButton) tarvisCopyButton.style.display = "none";
+
     activeChatAbortController = new AbortController();
     setCodyStopVisible(true);
     startCodyLiveStatus();
@@ -271,6 +301,10 @@ if (form && input && chat) {
       }
 
     } finally {
+      if (tarvisCopyButton) {
+        tarvisCopyButton.style.display = fullResponse ? "inline-flex" : "none";
+      }
+
       activeChatAbortController = null;
       setCodyStopVisible(false);
       stopCodyLiveStatus();
