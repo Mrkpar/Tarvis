@@ -2246,3 +2246,56 @@ main {
     padding-right: 0;
   }
 }
+
+
+/* --------------------------------------------------
+   Fixed ChatGPT-style sidebar
+   The sidebar stays attached to the viewport while the
+   main content can scroll independently. Its lower
+   navigation/version area remains pinned to the bottom.
+-------------------------------------------------- */
+
+@media (min-width: 601px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 100;
+    width: 245px;
+    height: 100vh;
+    min-height: 100vh;
+  }
+
+  .main-content {
+    width: calc(100% - 245px);
+    margin-left: 245px;
+    min-height: 100vh;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 700px) {
+  .sidebar {
+    width: 190px;
+  }
+
+  .main-content {
+    width: calc(100% - 190px);
+    margin-left: 190px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    position: relative;
+    top: auto;
+    left: auto;
+    bottom: auto;
+    z-index: auto;
+  }
+
+  .main-content {
+    width: 100%;
+    margin-left: 0;
+  }
+}
