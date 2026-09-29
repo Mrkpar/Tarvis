@@ -1181,21 +1181,21 @@ main {
 }
 
 /* --------------------------------------------------
-   Cody activity log and deployed version
+   Tarvis activity log and deployed version
 -------------------------------------------------- */
 
-.cody-log-view {
+.tarvis-log-view {
   display: flex;
   flex-direction: column;
   height: calc(100vh - 40px);
   min-height: 0;
 }
 
-.cody-log-view .topbar {
+.tarvis-log-view .topbar {
   flex-shrink: 0;
 }
 
-.cody-log-toolbar {
+.tarvis-log-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1204,7 +1204,7 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
-.cody-log-title {
+.tarvis-log-title {
   font-size: 14px;
   color: var(--text);
   white-space: nowrap;
@@ -1212,14 +1212,14 @@ main {
   text-overflow: ellipsis;
 }
 
-.cody-log-subtitle {
+.tarvis-log-subtitle {
   margin-top: 4px;
   font-size: 10px;
   color: var(--text-muted);
   letter-spacing: 0.08em;
 }
 
-.cody-log-refresh {
+.tarvis-log-refresh {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: rgba(85, 201, 232, 0.06);
@@ -1228,19 +1228,19 @@ main {
   cursor: pointer;
 }
 
-.cody-log-refresh:hover {
+.tarvis-log-refresh:hover {
   border-color: var(--border-bright);
   color: var(--blue-bright);
 }
 
-.cody-log {
+.tarvis-log {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 18px 42px 35px;
 }
 
-.cody-log-entry {
+.tarvis-log-entry {
   display: grid;
   grid-template-columns: 70px 24px minmax(0, 1fr);
   gap: 10px;
@@ -1248,13 +1248,13 @@ main {
   border-bottom: 1px solid rgba(85, 201, 232, 0.06);
 }
 
-.cody-log-time {
+.tarvis-log-time {
   color: var(--text-muted);
   font-size: 10px;
   padding-top: 2px;
 }
 
-.cody-log-marker {
+.tarvis-log-marker {
   width: 20px;
   height: 20px;
   display: flex;
@@ -1266,23 +1266,23 @@ main {
   font-size: 11px;
 }
 
-.cody-log-tool_failed .cody-log-marker,
-.cody-log-task_failed .cody-log-marker {
+.tarvis-log-tool_failed .tarvis-log-marker,
+.tarvis-log-task_failed .tarvis-log-marker {
   color: #ff8a8a;
   border-color: rgba(255, 138, 138, 0.35);
 }
 
-.cody-log-body {
+.tarvis-log-body {
   min-width: 0;
 }
 
-.cody-log-event-title {
+.tarvis-log-event-title {
   color: var(--text);
   font-size: 12px;
   text-transform: capitalize;
 }
 
-.cody-log-event-detail {
+.tarvis-log-event-detail {
   margin-top: 4px;
   color: var(--text-muted);
   font-size: 11px;
@@ -1290,7 +1290,7 @@ main {
   overflow-wrap: anywhere;
 }
 
-.cody-log-empty {
+.tarvis-log-empty {
   padding: 40px 10px;
   color: var(--text-muted);
   text-align: center;
@@ -1313,13 +1313,13 @@ main {
 }
 
 @media (max-width: 600px) {
-  .cody-log-toolbar,
-  .cody-log {
+  .tarvis-log-toolbar,
+  .tarvis-log {
     padding-left: 18px;
     padding-right: 18px;
   }
 
-  .cody-log-entry {
+  .tarvis-log-entry {
     grid-template-columns: 55px 22px minmax(0, 1fr);
   }
 }
@@ -1375,7 +1375,7 @@ main {
   white-space: nowrap;
 }
 
-/* Cody/Tarvis responses live directly on the page instead of inside heavy boxes. */
+/* .tarvis responses live directly on the page instead of inside heavy boxes. */
 .chat .tarvis-message .message-text {
   max-width: min(900px, 90%);
   padding: 0;
@@ -1419,13 +1419,13 @@ main {
 
 
 /* Cody log controls and detailed event states */
-.cody-log-actions {
+.tarvis-log-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.cody-log-action {
+.tarvis-log-action {
   min-height: 38px;
   border: 1px solid var(--border-bright);
   border-radius: 9px;
@@ -1446,40 +1446,40 @@ main {
     transform 0.1s;
 }
 
-.cody-log-action:hover {
+.tarvis-log-action:hover {
   background: rgba(85, 201, 232, 0.16);
   border-color: var(--blue);
   color: #ffffff;
   box-shadow: 0 0 18px rgba(85, 201, 232, 0.12);
 }
 
-.cody-log-action:active {
+.tarvis-log-action:active {
   transform: translateY(1px);
 }
 
-.cody-log-action:focus-visible {
+.tarvis-log-action:focus-visible {
   outline: 2px solid var(--blue-bright);
   outline-offset: 2px;
 }
 
-.cody-log-entry.is-error .cody-log-marker {
+.tarvis-log-entry.is-error .tarvis-log-marker {
   font-weight: 700;
 }
 
-.cody-log-entry.is-success .cody-log-marker {
+.tarvis-log-entry.is-success .tarvis-log-marker {
   font-weight: 700;
 }
 
-.cody-log-entry.is-warning .cody-log-marker {
+.tarvis-log-entry.is-warning .tarvis-log-marker {
   font-weight: 700;
 }
 
-.cody-log-entry .cody-log-event-detail {
+.tarvis-log-entry .tarvis-log-event-detail {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.cody-log-time {
+.tarvis-log-time {
   font-size: 13px;
   font-weight: 600;
   color: var(--blue-bright);
@@ -1499,15 +1499,15 @@ main {
 }
 
 @media (max-width: 600px) {
-  .cody-log-actions {
+  .tarvis-log-actions {
     width: 100%;
   }
 
-  .cody-log-action {
+  .tarvis-log-action {
     flex: 1 1 auto;
   }
 
-  .cody-log-time {
+  .tarvis-log-time {
     font-size: 12px;
   }
 
@@ -1593,7 +1593,7 @@ main {
   margin-top: 14px;
 }
 
-.deployment-actions .cody-log-action:disabled {
+.deployment-actions .tarvis-log-action:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -1612,7 +1612,7 @@ main {
     padding: 20px;
   }
 
-  .deployment-actions .cody-log-action {
+  .deployment-actions .tarvis-log-action {
     flex: 1 1 100%;
   }
 }
@@ -1758,34 +1758,34 @@ main {
 
 /* ===== CODY LOG LAYOUT FIX ===== */
 
-.cody-log-view {
+.tarvis-log-view {
   flex: 1 1 auto;
   height: auto;
   min-height: 0;
   overflow: hidden;
 }
 
-.cody-log-toolbar {
+.tarvis-log-toolbar {
   flex: 0 0 auto;
   min-width: 0;
 }
 
-.cody-log-toolbar > div:first-child {
+.tarvis-log-toolbar > div:first-child {
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.cody-log-title {
+.tarvis-log-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.cody-log-actions {
+.tarvis-log-actions {
   flex: 0 0 auto;
   align-items: center;
 }
 
-.cody-log {
+.tarvis-log {
   flex: 1 1 auto;
   min-height: 0;
   height: 0;
@@ -1794,13 +1794,187 @@ main {
 }
 
 @media (max-width: 700px) {
-  .cody-log-toolbar {
+  .tarvis-log-toolbar {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .cody-log-actions {
+  .tarvis-log-actions {
     width: 100%;
   }
 }
 
+
+
+/* ===== TARVIS LOG CONTROLS / GATE ARROWS ===== */
+
+.tarvis-log-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.tarvis-log-view .topbar {
+  flex: 0 0 auto;
+}
+
+.tarvis-log-toolbar {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.tarvis-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+.tarvis-log-action {
+  min-height: 38px;
+  border: 1px solid var(--border-bright);
+  border-radius: 9px;
+  background: rgba(85, 201, 232, 0.08);
+  color: var(--blue-bright);
+  padding: 0 13px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 0 14px rgba(85, 201, 232, 0.04);
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+
+.tarvis-log-action:hover {
+  background: rgba(85, 201, 232, 0.16);
+  border-color: var(--blue);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(85, 201, 232, 0.12);
+}
+
+.tarvis-log-action:active {
+  transform: translateY(1px);
+}
+
+.tarvis-log-action:focus-visible {
+  outline: 2px solid var(--blue-bright);
+  outline-offset: 2px;
+}
+
+.tarvis-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 18px 42px 35px;
+}
+
+.tarvis-log-entry {
+  display: grid;
+  grid-template-columns: 70px 24px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(85, 201, 232, 0.06);
+}
+
+.tarvis-log-time {
+  color: var(--blue-bright);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding-top: 1px;
+}
+
+.tarvis-log-marker {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--blue);
+  font-size: 11px;
+}
+
+.tarvis-log-body {
+  min-width: 0;
+}
+
+.tarvis-log-event-title {
+  color: var(--text);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.tarvis-log-event-detail {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tarvis-log-empty {
+  padding: 40px 10px;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+.gate-arrow {
+  width: 38px;
+  flex: 0 0 38px;
+  font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.gate-arrow-long-right {
+  letter-spacing: -2px;
+}
+
+.gate-arrow-long-left {
+  letter-spacing: -2px;
+}
+
+.gate-arrow-short-right {
+  font-size: 18px;
+}
+
+@media (max-width: 700px) {
+  .tarvis-log-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .tarvis-log-actions {
+    width: 100%;
+  }
+
+  .tarvis-log-action {
+    flex: 1 1 auto;
+  }
+
+  .tarvis-log {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .tarvis-log-entry {
+    grid-template-columns: 55px 22px minmax(0, 1fr);
+  }
+
+  .tarvis-log-time {
+    font-size: 12px;
+  }
+}
