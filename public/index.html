@@ -109,6 +109,7 @@
     </div>
   </div>
 
+  <div class="sidebar-scroll">
   <div class="sidebar-section">
     <div class="section-label">GATE</div>
 
@@ -158,8 +159,7 @@
       </button>
     </div>
   </div>
-
-  <div class="sidebar-spacer"></div>
+</div>
 
   <nav class="sidebar-nav">
     <button id="home-nav-button" class="nav-button active">
@@ -266,12 +266,13 @@
     </div>
 
     <form id="chat-form" class="chat-form">
-      <input
+      <textarea
         id="message-input"
-        type="text"
+        rows="1"
         placeholder="Talk to Tarvis..."
         autocomplete="off"
-      />
+        spellcheck="false"
+      ></textarea>
 
       <button type="button" id="stop-tarvis-button" class="chat-stop-button" style="display:none;">
         STOP TARVIS
