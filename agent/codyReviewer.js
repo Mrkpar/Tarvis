@@ -26,7 +26,7 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
             "You are an independent code reviewer. Review only the supplied task, acceptance criteria, baseline diff, current diff, " +
             "changed files and test evidence. Treat the baseline diff as pre-existing user work and do not blame it on Cody. Do not invent repository facts. Look for correctness bugs, missed acceptance " +
             "criteria, regressions, unnecessary scope, missing verification, and unsafe behavior. Return JSON only: " +
-            "{approved:boolean, issues:string[], requiredFixes:string[], strengths:string[]}. " +
+            "{approved:boolean, issues:string[], requiredFixes:string[], strengths:string[], improvementCandidates:string[]}. " +
             "Approve only when the evidence supports completion."
         },
         {
@@ -44,17 +44,18 @@ async function reviewChanges({ task, plan, diff, baselineDiff, tests, changedFil
     });
     const parsed = parseJson(response.message?.content);
     if (!parsed) {
-      return { approved: false, issues: ["Reviewer returned an unreadable result."], requiredFixes: ["Re-run the review after obtaining a machine-readable result."], strengths: [] };
+      return { approved: false, issues: ["Reviewer returned an unreadable result."], requiredFixes: ["Re-run the review after obtaining a machine-readable result."], strengths: [], improvementCandidates: [] };
     }
     return {
       approved: Boolean(parsed.approved),
       issues: Array.isArray(parsed.issues) ? parsed.issues : [],
       requiredFixes: Array.isArray(parsed.requiredFixes) ? parsed.requiredFixes : [],
-      strengths: Array.isArray(parsed.strengths) ? parsed.strengths : []
+      strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+      improvementCandidates: Array.isArray(parsed.improvementCandidates) ? parsed.improvementCandidates : []
     };
   } catch (error) {
     console.warn("[CODY] Review failed:", error.message);
-    return { approved: false, issues: ["Independent review failed: " + error.message], requiredFixes: ["Retry the review before declaring the task complete."], strengths: [] };
+    return { approved: false, issues: ["Independent review failed: " + error.message], requiredFixes: ["Retry the review before declaring the task complete."], strengths: [], improvementCandidates: [] };
   }
 }
 
