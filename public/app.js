@@ -98,6 +98,26 @@ function stopCodyLiveStatus() {
 
 if (form && input && chat) {
 
+  function resizeMessageInput() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 180) + "px";
+  }
+
+  input.addEventListener("input", resizeMessageInput);
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+
+    if (event.shiftKey) {
+      return;
+    }
+
+    event.preventDefault();
+    form.requestSubmit();
+  });
+
+  resizeMessageInput();
+
   function addMessage(sender, text) {
     const message = document.createElement("div");
 
@@ -168,6 +188,7 @@ if (form && input && chat) {
     addMessage("You", message);
 
     input.value = "";
+    input.style.height = "auto";
     input.disabled = true;
 
     const tarvisMessage = addMessage("Tarvis", "Thinking...");
