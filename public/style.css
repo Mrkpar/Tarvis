@@ -2343,7 +2343,7 @@ main {
 
 @media (min-width: 601px) {
   .chat-view {
-    display: flex !important;
+    display: none;
     flex-direction: column;
     height: 100%;
     min-height: 0;
@@ -2479,7 +2479,8 @@ Fixed desktop application viewport
     overflow-x: hidden;
   }
 
-  /* Chat is exactly the viewport; only .chat scrolls. */
+  /* Chat is exactly the viewport; only .chat scrolls.
+     JavaScript controls whether this view is shown. */
   .main-content > .chat-view {
     display: none;
     flex: none;
