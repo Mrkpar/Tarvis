@@ -210,6 +210,28 @@ app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res
 
     console.log("[CHAT STREAM] Received:", question);
 
+    const pendingArchitectTask = listTasks().find(
+      (item) =>
+        item.status === "needs_help" &&
+        item.architectHelp?.controller === "human_bridge"
+    );
+
+    if (pendingArchitectTask) {
+      const response = await askTarvisAgent(pendingArchitectTask.task, {
+        taskId: pendingArchitectTask.id,
+        maxSteps: pendingArchitectTask.maxSteps || undefined,
+        architectAnswer: question,
+      });
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.write(`data: ${JSON.stringify(response)}\\n\\n`);
+      res.write(`data: [DONE]\\n\\n`);
+      res.end();
+      return;
+    }
+
     const pendingOwnerTask = listTasks().find((item) => item.status === "needs_owner");
     if (pendingOwnerTask) {
       const response = await askTarvisAgent(pendingOwnerTask.task, {
