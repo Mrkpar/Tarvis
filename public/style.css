@@ -2302,7 +2302,41 @@ main {
 
 
 /* --------------------------------------------------
-   Fixed desktop application viewport
+   Chat must own its vertical scroll on desktop.
+   The main application frame stays fixed while messages
+   grow inside the chat viewport.
+-------------------------------------------------- */
+
+.chat-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.chat {
+  min-height: 0;
+}
+
+@media (min-width: 601px) {
+  .main-content {
+    min-height: 0;
+  }
+
+  .chat-view {
+    min-height: 0;
+    height: auto;
+    overflow: hidden;
+  }
+
+  .chat {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* --------------------------------------------------
+Fixed desktop application viewport
    Keep the sidebar attached to the viewport while the
    main content owns the page scroll.
 -------------------------------------------------- */
