@@ -20,9 +20,12 @@ const ollama = new Ollama({ host });
 
 const RUN_STEPS = 32;
 const MAX_TOTAL_STEPS = 320;
-const CONTEXT_LIMIT = 26;
-const CONTEXT_KEEP = 10;
-const MAX_TOOL_RESULT_CHARS = 18000;
+const CONTEXT_LIMIT = 18;
+const CONTEXT_KEEP = 8;
+const MAX_TOOL_RESULT_CHARS = 12000;
+const MAX_CONTEXT_SUMMARY_CHARS = 3200;
+const MAX_REPEATABLE_TOOL_CALLS = 3;
+const MAX_NO_PROGRESS_TURNS = 4;
 
 const activeTaskControllers = new Map();
 
@@ -144,6 +147,43 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+function toolCallKey(name, args = {}) {
+  return name + "::" + JSON.stringify({
+    path: args.path || null,
+    command: args.command || null,
+    searchTerm: args.searchTerm || null,
+    cwd: args.cwd || null
+  });
+}
+
+function isProgressMakingTool(name, result) {
+  if (result?.error || result?.blocked) return false;
+  return isEditTool(name) || name === "run_command";
+}
+
+function recordToolProgress(state, name, args, result) {
+  const controller = state.controllerState || {};
+  const history = Array.isArray(controller.recentToolCalls)
+    ? controller.recentToolCalls.slice(-7)
+    : [];
+  const key = toolCallKey(name, args);
+  const previous = history[history.length - 1];
+  const repeatCount = previous?.key === key ? Number(previous.count || 1) + 1 : 1;
+
+  history.push({ key, name, count: repeatCount, at: new Date().toISOString() });
+
+  const trimmed = history.slice(-8);
+  const noProgressTurns = isProgressMakingTool(name, result)
+    ? 0
+    : Number(controller.noProgressTurns || 0);
+
+  return {
+    ...controller,
+    recentToolCalls: trimmed,
+    noProgressTurns
+  };
+}
+
 function safeCommand(command, task) {
   const value = String(command || "").trim();
   const dangerous = [
@@ -207,6 +247,9 @@ function buildSystemPrompt({ task, mode, phase, plan, workspace, state }) {
     "",
     "PERSISTENT PLAN:",
     JSON.stringify(plan || {}, null, 2),
+    "",
+    "COMPACTED TASK MEMORY:",
+    String(state.contextSummary || "No compacted history yet.").slice(0, MAX_CONTEXT_SUMMARY_CHARS),
     "",
     "PERSISTENT STATE:",
     JSON.stringify({
@@ -277,12 +320,12 @@ async function compactMessages(messages, task, state) {
             plan: state.plan,
             phase: state.phase,
             previousSummary: state.contextSummary,
-            history: oldHistory.slice(-28000),
+            history: oldHistory.slice(-9000),
           })
         }
       ]
     });
-    const summary = String(response.message?.content || "").trim().slice(0, 7000);
+    const summary = String(response.message?.content || "").trim().slice(0, MAX_CONTEXT_SUMMARY_CHARS);
     if (!summary) return messages;
     const next = messages.slice(0, 2);
     next.push({
@@ -612,6 +655,39 @@ async function runAgent(task, options = {}) {
 
       if (!name) continue;
 
+      const callKey = toolCallKey(name, args);
+      const recentCalls = Array.isArray((state.controllerState || {}).recentToolCalls)
+        ? (state.controllerState || {}).recentToolCalls
+        : [];
+      const matchingRecent = recentCalls.filter(item => item.key === callKey).pop();
+      if (matchingRecent && Number(matchingRecent.count || 0) >= MAX_REPEATABLE_TOOL_CALLS &&
+          !isEditTool(name) && name !== "run_command") {
+        const reason =
+          "Cody blocked this repeated tool action after " +
+          MAX_REPEATABLE_TOOL_CALLS +
+          " repetitions. Reassess the task and choose a different action.";
+        state.lastError = reason;
+        await patch({
+          controllerState: {
+            ...(state.controllerState || {}),
+            noProgressTurns: Number((state.controllerState || {}).noProgressTurns || 0) + 1
+          },
+          lastError: reason
+        });
+        await event("tool_blocked", {
+          tool: name,
+          reason,
+          activity: "Breaking a repeated tool loop",
+          message: reason
+        });
+        messages.push({
+          role: "tool",
+          tool_name: name,
+          content: JSON.stringify({ blocked: true, repeatedAction: true, reason })
+        });
+        continue;
+      }
+
       await event("tool_started", {
         tool: name,
         path: args.path || null,
@@ -681,6 +757,7 @@ async function runAgent(task, options = {}) {
 
       const resultText = clip(result);
       const failureKey = toolFailureKey(name, args);
+      state.controllerState = recordToolProgress(state, name, args, result);
       const failureCounts = { ...((state.controllerState || {}).toolFailureCounts || {}) };
       if (result?.error || result?.blocked) {
         failureCounts[failureKey] = (failureCounts[failureKey] || 0) + 1;
@@ -747,6 +824,11 @@ async function runAgent(task, options = {}) {
       }
 
       if (isEditTool(name) && result?.success !== false && !result?.error && !result?.blocked) {
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          noProgressTurns: 0,
+          recentToolCalls: []
+        };
         if (args.path) state.changedFiles = unique([...(state.changedFiles || []), args.path]);
         state.phase = "TEST";
         state.lastError = null;
@@ -781,6 +863,34 @@ async function runAgent(task, options = {}) {
           state.lastError = null;
           await event("verification_passed", { command: args.command });
         }
+      }
+
+      if (
+        (mode === "development" || mode === "self-development") &&
+        Number((state.controllerState || {}).noProgressTurns || 0) >= MAX_NO_PROGRESS_TURNS &&
+        !isProgressMakingTool(name, result)
+      ) {
+        const reason =
+          "Cody has gathered evidence without making progress for " +
+          MAX_NO_PROGRESS_TURNS +
+          " consecutive tool turns. It must reassess before continuing.";
+        state.lastError = reason;
+        state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
+        await event("no_progress_detected", {
+          message: reason,
+          activity: "Reassessing after no progress"
+        });
+        messages.push({
+          role: "user",
+          content:
+            reason +
+            " Stop repeating inspection. Re-evaluate the acceptance criteria and perform the next concrete action."
+        });
+        state.controllerState = {
+          ...(state.controllerState || {}),
+          noProgressTurns: 0,
+          recentToolCalls: []
+        };
       }
 
       await patch({
