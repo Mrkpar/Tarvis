@@ -2016,3 +2016,233 @@ main {
   outline: 2px solid var(--blue-bright);
   outline-offset: 2px;
 }
+
+/* --------------------------------------------------
+   Stable sidebar layout
+   The brand and navigation stay visible while the
+   device controls can grow and scroll independently.
+-------------------------------------------------- */
+
+.sidebar {
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-bright) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-bright);
+  border-radius: 999px;
+}
+
+.sidebar-nav {
+  flex: 0 0 auto;
+}
+
+.sidebar-version {
+  flex: 0 0 auto;
+}
+
+/* --------------------------------------------------
+   Chat composer
+-------------------------------------------------- */
+
+.chat-form {
+  align-items: flex-end;
+}
+
+.chat-form textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  max-height: 180px;
+  resize: vertical;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 13px 16px;
+  border: 1px solid #333;
+  border-radius: 10px;
+  background: #111;
+  color: #fff;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-form textarea:focus {
+  border-color: #666;
+}
+
+.chat .user-message .message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+/* --------------------------------------------------
+   Tarvis log layout
+-------------------------------------------------- */
+
+.tarvis-log-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.tarvis-log-view .topbar {
+  flex: 0 0 auto;
+}
+
+.tarvis-log-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 18px 42px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tarvis-log-toolbar > div:first-child {
+  width: 100%;
+}
+
+.tarvis-log-title {
+  color: var(--text);
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tarvis-log-subtitle {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+.tarvis-log-actions {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.tarvis-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 0;
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 18px 42px 35px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-bright) transparent;
+}
+
+.tarvis-log::-webkit-scrollbar {
+  width: 7px;
+}
+
+.tarvis-log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tarvis-log::-webkit-scrollbar-thumb {
+  background: var(--border-bright);
+  border-radius: 999px;
+}
+
+.tarvis-log-entry {
+  grid-template-columns: 76px 28px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.tarvis-log-time {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.tarvis-log-event-title {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.tarvis-log-event-detail {
+  margin-top: 5px;
+  padding: 7px 9px;
+  border: 1px solid rgba(85, 201, 232, 0.08);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.018);
+  color: var(--text-dim);
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .tarvis-log-toolbar {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .tarvis-log-entry {
+    grid-template-columns: 58px 22px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .tarvis-log {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    height: auto;
+    min-height: auto;
+    overflow: visible;
+  }
+
+  .sidebar-scroll {
+    overflow: visible;
+    padding-right: 0;
+  }
+}
