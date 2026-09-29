@@ -15,7 +15,7 @@ const { reviewChanges, judgeInvestigation } = require("./codyReviewer");
 const { buildTaskReport } = require("./codyReport");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
-const MODEL = process.env.TARVIS_CODY_MODEL || "qwen3:8b";
+const MODEL = process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
 const THINK = process.env.TARVIS_CODY_THINK !== "false";
 const ollama = new Ollama({ host });
 
@@ -101,19 +101,19 @@ function detectMode(task) {
 }
 
 function inferWorkspace(task, mode) {
-  const explicit = task.match(/C:\\(?:code|Users\\hatsa)\\[^\\s"'\`]+/i);
+  const explicit = task.match(/C:[TARVIS](?:code|Users[TARVIS]hatsa)[TARVIS][^[TARVIS]s"'\`]+/i);
   if (explicit) {
     const value = explicit[0].replace(/[.,;:)]+$/, "");
-    if (value.toLowerCase().startsWith("c:\\code\\tarvis")) return "C:\\code\\Tarvis";
-    if (value.toLowerCase().startsWith("c:\\code\\")) {
-      return value.split("\\").slice(0, 4).join("\\");
+    if (value.toLowerCase().startsWith("c:[TARVIS]code[TARVIS]tarvis")) return "C:[TARVIS]code[TARVIS]Tarvis";
+    if (value.toLowerCase().startsWith("c:[TARVIS]code[TARVIS]")) {
+      return value.split("[TARVIS]").slice(0, 4).join("[TARVIS]");
     }
     return value;
   }
   if (mode === "self-development" || /\btarvis\b/i.test(task)) {
-    return "C:\\code\\Tarvis";
+    return "C:[TARVIS]code[TARVIS]Tarvis";
   }
-  return "C:\\code";
+  return "C:[TARVIS]code";
 }
 
 function normalizeArgs(args) {
@@ -232,7 +232,7 @@ function phaseTools(allTools, phase, mode) {
 
 function buildSystemPrompt({ task, mode, phase, plan, workspace, state }) {
   return [
-    "You are Cody, Tarvis's autonomous software engineer.",
+    "You are Tarvis, the autonomous intelligence and execution core of this system.",
     "",
     "You are not a one-shot code generator. You operate in an iterative engineering loop:",
     "UNDERSTAND -> INVESTIGATE -> PLAN -> IMPLEMENT -> TEST -> REVIEW -> VERIFY -> COMPLETE.",
