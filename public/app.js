@@ -49,11 +49,14 @@ function renderCodyLiveStatus(task) {
   const step = Number(task.step || 0);
   const max = Number(task.maxSteps || 0);
   codyLiveStep.textContent = max ? "Step " + step + " / " + max : "Step " + step;
+  const humanBridge = needsHelp && task.architectHelp?.controller === "human_bridge";
   codyLiveActivity.textContent = needsOwner
     ? "Needs your decision: " + (task.architectHelp?.question || "Tarvis needs your input before continuing.")
-    : needsHelp
-      ? "Needs architect review: " + (task.architectHelp?.reason || "Tarvis needs help before continuing.")
-      : (
+    : humanBridge
+      ? "Needs your external AI answer: " + (task.architectHelp?.question || "Tarvis is waiting for an Architect answer.")
+      : needsHelp
+        ? "Needs architect review: " + (task.architectHelp?.reason || "Tarvis needs help before continuing.")
+        : (
       task.currentActivity ||
       task.lastEvent?.activity ||
       task.lastEvent?.message ||
