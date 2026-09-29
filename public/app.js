@@ -75,7 +75,16 @@ async function pollCodyLiveStatus() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load Tarvis status.");
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-    renderCodyLiveStatus(tasks[0] || null);
+    const task = tasks[0] || null;
+
+    renderCodyLiveStatus(task);
+
+    if (task && (task.status === "running" || task.status === "stopping")) {
+      setCodyStopVisible(true);
+      restoreActiveTaskInChat(task);
+    } else {
+      setCodyStopVisible(false);
+    }
   } catch (error) {
     console.debug("Tarvis live status unavailable:", error.message);
   }
@@ -95,6 +104,46 @@ function stopCodyLiveStatus() {
   renderCodyLiveStatus(null);
 }
 
+
+function restoreActiveTaskInChat(task) {
+  if (!chat || !task || (task.status !== "running" && task.status !== "stopping")) {
+    return;
+  }
+
+  const taskText = String(task.task || "").trim();
+  if (!taskText) return;
+
+  const existingRestored = chat.querySelector("[data-restored-task-id="" + CSS.escape(String(task.id || "")) + ""]");
+  if (existingRestored) return;
+
+  const message = document.createElement("div");
+  message.classList.add("message", "user-message");
+  message.dataset.restoredTaskId = String(task.id || "");
+  message.innerHTML = `
+    <div class="message-name">You</div>
+    <div class="message-text"></div>
+  `;
+  message.querySelector(".message-text").textContent = taskText;
+  chat.appendChild(message);
+
+  const tarvisMessage = document.createElement("div");
+  tarvisMessage.classList.add("message", "tarvis-message");
+  tarvisMessage.dataset.restoredTaskId = String(task.id || "");
+  tarvisMessage.innerHTML = `
+    <div class="message-name">Tarvis</div>
+    <div class="message-text"></div>
+    <div class="tarvis-message-actions">
+      <button type="button" class="tarvis-copy-button" aria-label="Copy answer" style="display:none;">
+        Copy answer
+      </button>
+    </div>
+  `;
+  tarvisMessage.querySelector(".message-text").textContent =
+    "Tarvis is still working on this task. This page was refreshed, so the live response is not shown here.";
+  chat.appendChild(tarvisMessage);
+
+  chat.scrollTop = chat.scrollHeight;
+}
 
 if (form && input && chat) {
 
@@ -1392,12 +1441,38 @@ function applyPermissionsToUI() {
 
 
 
-auth.onAuthStateChanged((user) => {
+auth.onAuthStateChanged(async (user) => {
   if (user) {
     updateDashboardGateStatus();
     updateLightStatus();
     updateShadowAwakeStatus();
     loadTarvisVersion();
+
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(API_BASE_URL + "/agent/tasks", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not load active Tarvis task.");
+      }
+
+      const data = await response.json();
+      const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+      const task = tasks[0] || null;
+
+      if (task && (task.status === "running" || task.status === "stopping")) {
+        setCodyStopVisible(true);
+        restoreActiveTaskInChat(task);
+        renderCodyLiveStatus(task);
+        input.disabled = true;
+      } else {
+        setCodyStopVisible(false);
+      }
+    } catch (error) {
+      console.debug("Could not restore active Tarvis task:", error.message);
+    }
   }
 });
 
