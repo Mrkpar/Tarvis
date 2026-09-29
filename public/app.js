@@ -2,7 +2,7 @@ const API_BASE_URL = "https://raspberrypi.tail02e614.ts.net";
 const chat = document.getElementById("chat");
 const form = document.getElementById("chat-form");
 const input = document.getElementById("message-input");
-const stopCodyButton = document.getElementById("stop-cody-button");
+const stopCodyButton = document.getElementById("stop-tarvis-button");
 let activeChatAbortController = null;
 
 function setCodyStopVisible(visible) {
@@ -18,10 +18,10 @@ async function stopActiveCody() {
       headers: { "Authorization": "Bearer " + token }
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not stop Cody.");
+    if (!response.ok) throw new Error(data.error || "Could not stop Tarvis.");
     if (activeChatAbortController) activeChatAbortController.abort();
   } catch (error) {
-    console.error("Cody stop error:", error);
+    console.error("Tarvis stop error:", error);
   }
 }
 
@@ -32,9 +32,9 @@ stopCodyButton?.addEventListener("click", stopActiveCody);
 // Chat
 // --------------------------------------------------
 
-const codyLiveStatus = document.getElementById("cody-live-status");
-const codyLiveStep = document.getElementById("cody-live-step");
-const codyLiveActivity = document.getElementById("cody-live-activity");
+const codyLiveStatus = document.getElementById("tarvis-live-status");
+const codyLiveStep = document.getElementById("tarvis-live-step");
+const codyLiveActivity = document.getElementById("tarvis-live-activity");
 let codyLiveTimer = null;
 
 function renderCodyLiveStatus(task) {
@@ -49,7 +49,7 @@ function renderCodyLiveStatus(task) {
   const max = Number(task.maxSteps || 0);
   codyLiveStep.textContent = max ? "Step " + step + " / " + max : "Step " + step;
   codyLiveActivity.textContent = needsHelp
-    ? "Needs architect review: " + (task.architectHelp?.reason || "Cody needs help before continuing.")
+    ? "Needs architect review: " + (task.architectHelp?.reason || "Tarvis needs help before continuing.")
     : (
       task.currentActivity ||
       task.lastEvent?.activity ||
@@ -67,11 +67,11 @@ async function pollCodyLiveStatus() {
       headers: { "Authorization": "Bearer " + token }
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load Cody status.");
+    if (!response.ok) throw new Error(data.error || "Could not load Tarvis status.");
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     renderCodyLiveStatus(tasks[0] || null);
   } catch (error) {
-    console.debug("Cody live status unavailable:", error.message);
+    console.debug("Tarvis live status unavailable:", error.message);
   }
 }
 
@@ -251,7 +251,7 @@ if (form && input && chat) {
     } catch (error) {
 
       if (error.name === "AbortError") {
-        textElement.textContent = "Cody stopped.";
+        textElement.textContent = "Tarvis stopped.";
         return;
       }
 
@@ -750,7 +750,7 @@ if (shadowAwakeButton) {
 
 const homeNavButton = document.getElementById("home-nav-button");
 const chatNavButton = document.getElementById("chat-nav-button");
-const codyLogNavButton = document.getElementById("cody-log-nav-button");
+const codyLogNavButton = document.getElementById("tarvis-log-nav-button");
 const settingsNavButton = document.getElementById("settings-nav-button");
 const settingsView = document.getElementById("settings-view");
 const ownerDeploymentSection = document.getElementById("owner-deployment-section");
@@ -765,15 +765,15 @@ const deploymentButtons = [
 
 const homeView = document.querySelector(".dashboard");
 const chatView = document.getElementById("chat-view");
-const codyLogView = document.getElementById("cody-log-view");
-const codyLog = document.getElementById("cody-log");
-const codyLogTaskTitle = document.getElementById("cody-log-task-title");
-const codyLogTaskStatus = document.getElementById("cody-log-task-status");
-const codyLogRefreshButton = document.getElementById("cody-log-refresh-button");
-const codyLogCopyButton = document.getElementById("cody-log-copy-button");
-const codyLogClearButton = document.getElementById("cody-log-clear-button");
+const codyLogView = document.getElementById("tarvis-log-view");
+const codyLog = document.getElementById("tarvis-log");
+const codyLogTaskTitle = document.getElementById("tarvis-log-task-title");
+const codyLogTaskStatus = document.getElementById("tarvis-log-task-status");
+const codyLogRefreshButton = document.getElementById("tarvis-log-refresh-button");
+const codyLogCopyButton = document.getElementById("tarvis-log-copy-button");
+const codyLogClearButton = document.getElementById("tarvis-log-clear-button");
 let codyLogTimer = null;
-let codyLogClearedAt = Number(sessionStorage.getItem("tarvis-cody-log-cleared-at") || 0);
+let codyLogClearedAt = Number(sessionStorage.getItem("tarvis-tarvis-log-cleared-at") || 0);
 let codyLogViewCleared = false;
 let codyLogPlainText = "";
 
@@ -858,7 +858,7 @@ function formatCodyLogEvent(event) {
 function renderCodyLog(task) {
   if (!codyLog || !task) return;
 
-  codyLogTaskTitle.textContent = task.task || "Cody task";
+  codyLogTaskTitle.textContent = task.task || "Tarvis task";
   codyLogTaskStatus.textContent =
     String(task.status || "unknown").toUpperCase() +
     " · " + (task.phase || "UNKNOWN") +
@@ -877,7 +877,7 @@ function renderCodyLog(task) {
 
   if (!events.length) {
     codyLogPlainText = "";
-    codyLog.innerHTML = '<div class="cody-log-empty">No visible Cody activity. Persistent task history is still intact.</div>';
+    codyLog.innerHTML = '<div class="tarvis-log-empty">No visible Tarvis activity. Persistent task history is still intact.</div>';
     return;
   }
 
@@ -885,28 +885,28 @@ function renderCodyLog(task) {
 
   events.forEach((event) => {
     const row = document.createElement("div");
-    row.className = "cody-log-entry cody-log-" + (event.type || "event") + " is-" + codyLogEventKind(event);
+    row.className = "tarvis-log-entry tarvis-log-" + (event.type || "event") + " is-" + codyLogEventKind(event);
 
     const time = document.createElement("div");
-    time.className = "cody-log-time";
+    time.className = "tarvis-log-time";
     time.textContent = event.at ? new Date(event.at).toLocaleTimeString() : "";
 
     const marker = document.createElement("div");
-    marker.className = "cody-log-marker";
+    marker.className = "tarvis-log-marker";
     marker.textContent =
       codyLogEventKind(event) === "error" ? "!" :
       codyLogEventKind(event) === "success" ? "✓" :
       codyLogEventKind(event) === "warning" ? "!" : "•";
 
     const body = document.createElement("div");
-    body.className = "cody-log-body";
+    body.className = "tarvis-log-body";
 
     const title = document.createElement("div");
-    title.className = "cody-log-event-title";
+    title.className = "tarvis-log-event-title";
     title.textContent = codyLogEventLabel(event);
 
     const detail = document.createElement("div");
-    detail.className = "cody-log-event-detail";
+    detail.className = "tarvis-log-event-detail";
     detail.textContent = codyLogEventDetail(event);
 
     body.appendChild(title);
@@ -936,24 +936,24 @@ async function loadCodyLog(forceRender = false) {
     });
     const data = await response.json();
 
-    if (!response.ok) throw new Error(data.error || "Could not load Cody tasks.");
+    if (!response.ok) throw new Error(data.error || "Could not load Tarvis tasks.");
 
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     const task = tasks[0];
 
     if (!task) {
-      codyLogTaskTitle.textContent = "No Cody task selected";
+      codyLogTaskTitle.textContent = "No Tarvis task selected";
       codyLogTaskStatus.textContent = "Waiting for activity...";
       codyLogPlainText = "";
-      codyLog.innerHTML = '<div class="cody-log-empty">No Cody tasks have been recorded yet.</div>';
+      codyLog.innerHTML = '<div class="tarvis-log-empty">No Tarvis tasks have been recorded yet.</div>';
       return;
     }
 
     renderCodyLog(task);
   } catch (error) {
-    console.error("Cody log error:", error);
-    codyLogTaskStatus.textContent = "Unable to load Cody activity.";
-    codyLog.innerHTML = '<div class="cody-log-empty">Cody activity is temporarily unavailable.</div>';
+    console.error("Tarvis log error:", error);
+    codyLogTaskStatus.textContent = "Unable to load Tarvis activity.";
+    codyLog.innerHTML = '<div class="tarvis-log-empty">Tarvis activity is temporarily unavailable.</div>';
   }
 }
 
@@ -1002,7 +1002,7 @@ async function copyCodyLog() {
       codyLogCopyButton.textContent = original;
     }, 1200);
   } catch (error) {
-    console.error("Could not copy Cody log:", error);
+    console.error("Could not copy Tarvis log:", error);
     const original = codyLogCopyButton.textContent;
     codyLogCopyButton.textContent = "Copy Failed";
     setTimeout(() => {
@@ -1014,10 +1014,10 @@ async function copyCodyLog() {
 function clearCodyLogView() {
   codyLogClearedAt = Date.now();
   codyLogViewCleared = true;
-  sessionStorage.setItem("tarvis-cody-log-cleared-at", String(codyLogClearedAt));
+  sessionStorage.setItem("tarvis-tarvis-log-cleared-at", String(codyLogClearedAt));
   codyLogPlainText = "";
   if (codyLog) {
-    codyLog.innerHTML = '<div class="cody-log-empty">Log cleared from this screen. Persistent Cody history was not deleted.</div>';
+    codyLog.innerHTML = '<div class="tarvis-log-empty">Log cleared from this screen. Persistent Tarvis history was not deleted.</div>';
   }
 }
 
@@ -1082,7 +1082,7 @@ if (codyLogRefreshButton) {
   codyLogRefreshButton.addEventListener("click", () => {
     codyLogViewCleared = false;
     codyLogClearedAt = 0;
-    sessionStorage.removeItem("tarvis-cody-log-cleared-at");
+    sessionStorage.removeItem("tarvis-tarvis-log-cleared-at");
     loadCodyLog(true);
   });
 }
