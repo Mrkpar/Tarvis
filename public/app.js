@@ -5,8 +5,12 @@ const input = document.getElementById("message-input");
 const stopCodyButton = document.getElementById("stop-tarvis-button");
 let activeChatAbortController = null;
 
-function setCodyStopVisible(visible) {
-  if (stopCodyButton) stopCodyButton.style.display = visible ? "inline-flex" : "none";
+function setCodyStopVisible(active = false) {
+  if (!stopCodyButton) return;
+
+  stopCodyButton.style.display = "inline-flex";
+  stopCodyButton.disabled = !active;
+  stopCodyButton.setAttribute("aria-disabled", active ? "false" : "true");
 }
 
 async function stopActiveCody() {
