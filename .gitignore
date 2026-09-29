@@ -18,3 +18,4 @@ credentials/
 esp32/secrets.h.txt
 
 data/agent-tasks/
+data/agent-task-reports/
