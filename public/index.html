@@ -354,6 +354,31 @@
 
 <script src="marked.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script>
+  if (window.marked && window.hljs) {
+    const tarvisMarkdownRenderer = new marked.Renderer();
+
+    tarvisMarkdownRenderer.code = ({ text, lang }) => {
+      const requestedLanguage = (lang || "").trim().split(/\s+/)[0];
+      const language = requestedLanguage && hljs.getLanguage(requestedLanguage)
+        ? requestedLanguage
+        : "";
+
+      const highlighted = language
+        ? hljs.highlight(text, { language }).value
+        : hljs.highlightAuto(text).value;
+
+      const safeLanguage = language.replace(/[^a-zA-Z0-9_-]/g, "");
+      const className = safeLanguage
+        ? "hljs language-" + safeLanguage
+        : "hljs";
+
+      return "<pre><code class=\\\"" + className + "\\\">" + highlighted + "</code></pre>";
+    };
+
+    marked.use({ renderer: tarvisMarkdownRenderer });
+  }
+</script>
 <script src="permissions.js"></script>
 <script src="app.js"></script>
 <script src="login.js"></script>
