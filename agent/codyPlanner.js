@@ -43,7 +43,7 @@ async function buildTaskSpec(task, mode, workspace) {
       model: MODEL,
       think: false,
       format: "json",
-      options: { temperature: 0.1, num_predict: 900 },
+      options: { temperature: 0.1, num_predict: 900, num_ctx: 8192 },
       messages: [
         {
           role: "system",
