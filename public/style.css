@@ -2299,3 +2299,64 @@ main {
     margin-left: 0;
   }
 }
+
+
+/* --------------------------------------------------
+   Fixed desktop application viewport
+   Keep the sidebar attached to the viewport while the
+   main content owns the page scroll.
+-------------------------------------------------- */
+
+@media (min-width: 601px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app {
+    height: 100vh;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 100;
+    width: 245px;
+    height: 100vh;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .main-content {
+    width: calc(100% - 245px);
+    height: 100vh;
+    min-height: 100vh;
+    margin-left: 245px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 700px) {
+  .sidebar {
+    width: 190px;
+  }
+
+  .main-content {
+    width: calc(100% - 190px);
+    margin-left: 190px;
+  }
+}
+
+@media (max-width: 600px) {
+  html,
+  body {
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
