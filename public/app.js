@@ -887,7 +887,34 @@ const codyLogRefreshButton = document.getElementById("tarvis-log-refresh-button"
 const codyLogCopyButton = document.getElementById("tarvis-log-copy-button");
 const codyLogClearButton = document.getElementById("tarvis-log-clear-button");
 let codyLogTimer = null;
-let codyLogClearedAt = Number(sessionStorage.getItem("tarvis-tarvis-log-cleared-at") || 0);
+let codyLogClearedAt = 0;
+
+function readTarvisLogClearedAt() {
+  try {
+    return Number(window.sessionStorage.getItem("tarvis-tarvis-log-cleared-at") || 0);
+  } catch (error) {
+    console.warn("Tarvis log session storage unavailable:", error);
+    return 0;
+  }
+}
+
+function writeTarvisLogClearedAt(value) {
+  try {
+    window.sessionStorage.setItem("tarvis-tarvis-log-cleared-at", String(value));
+  } catch (error) {
+    console.warn("Tarvis log session storage unavailable:", error);
+  }
+}
+
+function clearTarvisLogClearedAt() {
+  try {
+    window.sessionStorage.removeItem("tarvis-tarvis-log-cleared-at");
+  } catch (error) {
+    console.warn("Tarvis log session storage unavailable:", error);
+  }
+}
+
+codyLogClearedAt = readTarvisLogClearedAt();
 let codyLogViewCleared = false;
 let codyLogPlainText = "";
 
@@ -1128,7 +1155,7 @@ async function copyCodyLog() {
 function clearCodyLogView() {
   codyLogClearedAt = Date.now();
   codyLogViewCleared = true;
-  sessionStorage.setItem("tarvis-tarvis-log-cleared-at", String(codyLogClearedAt));
+  writeTarvisLogClearedAt(codyLogClearedAt);
   codyLogPlainText = "";
   if (codyLog) {
     codyLog.innerHTML = '<div class="tarvis-log-empty">Log cleared from this screen. Persistent Tarvis history was not deleted.</div>';
@@ -1196,7 +1223,7 @@ if (codyLogRefreshButton) {
   codyLogRefreshButton.addEventListener("click", () => {
     codyLogViewCleared = false;
     codyLogClearedAt = 0;
-    sessionStorage.removeItem("tarvis-tarvis-log-cleared-at");
+    clearTarvisLogClearedAt();
     loadCodyLog(true);
   });
 }
