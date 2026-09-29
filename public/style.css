@@ -1971,3 +1971,48 @@ main {
     flex: 1 1 100%;
   }
 }
+
+
+/* --------------------------------------------------
+   Tarvis answer copy control
+-------------------------------------------------- */
+
+.tarvis-message-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tarvis-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgba(85, 201, 232, 0.04);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.tarvis-copy-button:hover {
+  background: rgba(85, 201, 232, 0.09);
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+
+.tarvis-copy-button:active {
+  transform: translateY(1px);
+}
+
+.tarvis-copy-button:focus-visible {
+  outline: 2px solid var(--blue-bright);
+  outline-offset: 2px;
+}
