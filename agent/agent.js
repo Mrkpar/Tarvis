@@ -648,6 +648,8 @@ async function runAgent(task, options = {}) {
       continue;
     }
 
+    let stepMadeProgress = false;
+
     for (const toolCall of calls) {
       throwIfStopRequested();
       const name = toolCall.function?.name;
@@ -824,6 +826,7 @@ async function runAgent(task, options = {}) {
       }
 
       if (isEditTool(name) && result?.success !== false && !result?.error && !result?.blocked) {
+        stepMadeProgress = true;
         state.controllerState = {
           ...(state.controllerState || {}),
           noProgressTurns: 0,
@@ -859,38 +862,11 @@ async function runAgent(task, options = {}) {
           state.lastError = resultText;
           await event("verification_failed", { command: args.command, exitCode });
         } else if (state.changedFiles.length > 0) {
+          stepMadeProgress = true;
           state.phase = "REVIEW";
           state.lastError = null;
           await event("verification_passed", { command: args.command });
         }
-      }
-
-      if (
-        (mode === "development" || mode === "self-development") &&
-        Number((state.controllerState || {}).noProgressTurns || 0) >= MAX_NO_PROGRESS_TURNS &&
-        !isProgressMakingTool(name, result)
-      ) {
-        const reason =
-          "Cody has gathered evidence without making progress for " +
-          MAX_NO_PROGRESS_TURNS +
-          " consecutive tool turns. It must reassess before continuing.";
-        state.lastError = reason;
-        state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
-        await event("no_progress_detected", {
-          message: reason,
-          activity: "Reassessing after no progress"
-        });
-        messages.push({
-          role: "user",
-          content:
-            reason +
-            " Stop repeating inspection. Re-evaluate the acceptance criteria and perform the next concrete action."
-        });
-        state.controllerState = {
-          ...(state.controllerState || {}),
-          noProgressTurns: 0,
-          recentToolCalls: []
-        };
       }
 
       await patch({
@@ -912,6 +888,42 @@ async function runAgent(task, options = {}) {
           path: args.path || null,
           activity: toolActivity(name, args),
           message: toolActivity(name, args)
+        });
+      }
+    }
+
+    if (mode === "development" || mode === "self-development") {
+      const controller = state.controllerState || {};
+      const noProgressTurns = stepMadeProgress
+        ? 0
+        : Number(controller.noProgressTurns || 0) + 1;
+
+      state.controllerState = {
+        ...controller,
+        noProgressTurns
+      };
+
+      if (noProgressTurns >= MAX_NO_PROGRESS_TURNS) {
+        const reason =
+          "Cody has gathered evidence without making progress for " +
+          MAX_NO_PROGRESS_TURNS +
+          " consecutive steps. It must reassess before continuing.";
+        state.lastError = reason;
+        state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
+        state.controllerState = {
+          ...state.controllerState,
+          noProgressTurns: 0,
+          recentToolCalls: []
+        };
+        await event("no_progress_detected", {
+          message: reason,
+          activity: "Reassessing after no progress"
+        });
+        messages.push({
+          role: "user",
+          content:
+            reason +
+            " Stop repeating inspection. Re-evaluate the acceptance criteria and perform the next concrete action."
         });
       }
     }
