@@ -405,6 +405,10 @@ async function runAgent(task, options = {}) {
       }),
     },
     { role: "user", content: task },
+    ...(options.ownerAnswer ? [{
+      role: "user",
+      content: "OWNER DECISION / ANSWER: " + String(options.ownerAnswer).slice(0, 6000)
+    }] : []),
   ];
 
   const event = async (type, data = {}) => {
