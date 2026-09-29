@@ -374,7 +374,7 @@
         ? "hljs language-" + safeLanguage
         : "hljs";
 
-      return "<pre><code class=\\\"" + className + "\\\">" + highlighted + "</code></pre>";
+      return `<pre><code class="${className}">${highlighted}</code></pre>`;
     };
 
     marked.use({ renderer: tarvisMarkdownRenderer });
