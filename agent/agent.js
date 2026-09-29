@@ -10,9 +10,9 @@ const {
   appendTaskEvent,
 } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
-const { buildTaskSpec } = require("./codyPlanner");
-const { reviewChanges, judgeInvestigation } = require("./codyReviewer");
-const { buildTaskReport } = require("./codyReport");
+const { buildTaskSpec } = require("./tarvisPlanner");
+const { reviewChanges, judgeInvestigation } = require("./tarvisReviewer");
+const { buildTaskReport } = require("./tarvisReport");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
 const MODEL = process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
