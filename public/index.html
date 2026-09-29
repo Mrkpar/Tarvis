@@ -172,9 +172,9 @@
       Chat
     </button>
 
-    <button id="cody-log-nav-button" class="nav-button">
+    <button id="tarvis-log-nav-button" class="nav-button">
       <span>&#9881;</span>
-      Cody Log
+      Tarvis Log
     </button>
 
     <button id="settings-nav-button" class="nav-button">
@@ -260,9 +260,9 @@
 
     <div id="chat" class="chat"></div>
 
-    <div id="cody-live-status" class="cody-live-status" aria-live="polite" style="display:none;">
-      <span class="cody-live-step" id="cody-live-step"></span>
-      <span class="cody-live-activity" id="cody-live-activity"></span>
+    <div id="tarvis-live-status" class="tarvis-live-status" aria-live="polite" style="display:none;">
+      <span class="tarvis-live-step" id="tarvis-live-step"></span>
+      <span class="tarvis-live-activity" id="tarvis-live-activity"></span>
     </div>
 
     <form id="chat-form" class="chat-form">
@@ -273,7 +273,7 @@
         autocomplete="off"
       />
 
-      <button type="button" id="stop-cody-button" class="chat-stop-button" style="display:none;">
+      <button type="button" id="stop-tarvis-button" class="chat-stop-button" style="display:none;">
         STOP CODY
       </button>
       <button type="submit" id="send-message-button">Send</button>
@@ -281,7 +281,7 @@
 
   </section>
 
-  <section id="cody-log-view" class="cody-log-view" style="display: none;">
+  <section id="tarvis-log-view" class="tarvis-log-view" style="display: none;">
     <header class="topbar">
       <div>
         <div class="page-label">CODY</div>
@@ -292,18 +292,18 @@
         LIVE
       </div>
     </header>
-    <div class="cody-log-toolbar">
+    <div class="tarvis-log-toolbar">
       <div>
-        <div class="cody-log-title" id="cody-log-task-title">No Cody task selected</div>
-        <div class="cody-log-subtitle" id="cody-log-task-status">Waiting for activity...</div>
+        <div class="tarvis-log-title" id="tarvis-log-task-title">No Tarvis task selected</div>
+        <div class="tarvis-log-subtitle" id="tarvis-log-task-status">Waiting for activity...</div>
       </div>
-      <div class="cody-log-actions">
-        <button id="cody-log-copy-button" class="cody-log-action" type="button">Copy Log</button>
-        <button id="cody-log-clear-button" class="cody-log-action" type="button">Clear Log</button>
-        <button id="cody-log-refresh-button" class="cody-log-action" type="button">Refresh</button>
+      <div class="tarvis-log-actions">
+        <button id="tarvis-log-copy-button" class="tarvis-log-action" type="button">Copy Log</button>
+        <button id="tarvis-log-clear-button" class="tarvis-log-action" type="button">Clear Log</button>
+        <button id="tarvis-log-refresh-button" class="tarvis-log-action" type="button">Refresh</button>
       </div>
     </div>
-    <div id="cody-log" class="cody-log" aria-live="polite"></div>
+    <div id="tarvis-log" class="tarvis-log" aria-live="polite"></div>
 
 
 
@@ -333,10 +333,10 @@
         <pre class="deployment-output" id="deployment-output"></pre>
 
         <div class="deployment-actions">
-          <button type="button" class="cody-log-action" id="deployment-pull-button">Git Pull</button>
-          <button type="button" class="cody-log-action" id="deployment-hosting-button">Deploy Website</button>
-          <button type="button" class="cody-log-action" id="deployment-restart-button">Restart Berry</button>
-          <button type="button" class="cody-log-action deployment-primary" id="deployment-all-button">Pull + Deploy + Restart</button>
+          <button type="button" class="tarvis-log-action" id="deployment-pull-button">Git Pull</button>
+          <button type="button" class="tarvis-log-action" id="deployment-hosting-button">Deploy Website</button>
+          <button type="button" class="tarvis-log-action" id="deployment-restart-button">Restart Berry</button>
+          <button type="button" class="tarvis-log-action deployment-primary" id="deployment-all-button">Pull + Deploy + Restart</button>
         </div>
       </section>
     </div>
