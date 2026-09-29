@@ -13,6 +13,7 @@ const codingWorker = require("./tools/codingWorker");
 const { buildTaskSpec } = require("./tarvisPlanner");
 const { reviewChanges, judgeInvestigation } = require("./tarvisReviewer");
 const { buildTaskReport } = require("./tarvisReport");
+const { askArchitect } = require("./architect");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
 const MODEL = process.env.TARVIS_MODEL || process.env.TARVIS_CODY_MODEL || "qwen3:8b";
@@ -451,10 +452,16 @@ async function runAgent(task, options = {}) {
   async function escalateToArchitect(reason, details = {}) {
     const current = state.controllerState || {};
     const escalationCount = Number(current.architectEscalations || 0) + 1;
+    let diff = "";
+    try {
+      const diffResult = await executeRegisteredTool("git_diff", { cwd: workspace });
+      diff = clip(diffResult, 18000);
+    } catch {}
+
     const help = {
       status: "needs_help",
       reason: String(reason),
-      question: String(details.question || "Cody could not safely make further progress and needs architectural guidance."),
+      question: String(details.question || "Tarvis could not safely make further progress and needs architectural guidance."),
       evidence: {
         lastError: state.lastError || null,
         lastTool: state.lastTool || null,
@@ -467,6 +474,7 @@ async function runAgent(task, options = {}) {
       escalationCount,
       at: new Date().toISOString(),
     };
+
     state.architectHelp = help;
     state.controllerState = {
       ...current,
@@ -475,6 +483,7 @@ async function runAgent(task, options = {}) {
       recentToolCalls: [],
     };
     state.phase = "FIX";
+
     await patch({
       status: "needs_help",
       phase: "FIX",
@@ -483,15 +492,152 @@ async function runAgent(task, options = {}) {
       lastAction: "needs_architect_help",
       lastError: reason,
     });
+
     await event("architect_help_requested", {
-      activity: "Waiting for architect review",
+      activity: "Tarvis is consulting the Architect",
       message: reason,
       question: help.question,
       help,
     });
-    await syncKeepAwake(false);
-    if (taskId) activeTaskControllers.delete(taskId);
-    return "Cody needs architect review before it can safely continue. " + reason;
+
+    try {
+      const architect = await askArchitect({
+        task,
+        reason,
+        question: help.question,
+        evidence: help.evidence,
+        plan: state.plan,
+        diff,
+      });
+
+      const interventions = Number(current.architectInterventions || 0) + 1;
+      state.controllerState = {
+        ...state.controllerState,
+        architectInterventions: interventions,
+        noProgressTurns: 0,
+        recentToolCalls: [],
+      };
+
+      if (architect.improvement?.needed && architect.improvement.candidate) {
+        state.improvementCandidates = [
+          ...(state.improvementCandidates || []),
+          {
+            candidate: architect.improvement.candidate,
+            reason: architect.improvement.reason,
+            source: "architect",
+            at: new Date().toISOString()
+          }
+        ].slice(-20);
+      }
+
+      if (architect.decision === "NEEDS_OWNER") {
+        const ownerHelp = {
+          ...help,
+          status: "needs_owner",
+          question: architect.ownerQuestion || architect.guidance,
+          architect,
+          resolvedAt: null,
+        };
+        state.architectHelp = ownerHelp;
+        await patch({
+          status: "needs_owner",
+          phase: "FIX",
+          architectHelp: ownerHelp,
+          controllerState: state.controllerState,
+          improvementCandidates: state.improvementCandidates,
+          lastAction: "needs_owner_decision",
+        });
+        await event("owner_help_requested", {
+          activity: "Tarvis needs your decision",
+          message: ownerHelp.question,
+          help: ownerHelp,
+        });
+        await syncKeepAwake(false);
+        if (taskId) activeTaskControllers.delete(taskId);
+        return "Tarvis needs your decision before it can continue: " + ownerHelp.question;
+      }
+
+      if (architect.decision === "STOP") {
+        state.architectHelp = { ...help, status: "stopped", architect };
+        await patch({
+          status: "paused",
+          phase: "FIX",
+          architectHelp: state.architectHelp,
+          controllerState: state.controllerState,
+          improvementCandidates: state.improvementCandidates,
+          lastAction: "architect_stopped_task",
+          lastError: architect.guidance || reason,
+        });
+        await event("architect_stopped_task", {
+          activity: "Architect stopped the task",
+          message: architect.guidance || reason,
+          architect,
+        });
+        await syncKeepAwake(false);
+        if (taskId) activeTaskControllers.delete(taskId);
+        return "Tarvis paused the task after Architect review: " + (architect.guidance || reason);
+      }
+
+      state.architectHelp = {
+        ...help,
+        status: "resolved",
+        architect,
+        resolvedAt: new Date().toISOString(),
+      };
+      state.phase = "FIX";
+      await patch({
+        status: "running",
+        phase: "FIX",
+        architectHelp: state.architectHelp,
+        controllerState: state.controllerState,
+        improvementCandidates: state.improvementCandidates,
+        lastAction: "architect_guidance_received",
+        lastError: null,
+      });
+      await event("architect_guidance_received", {
+        activity: "Architect guidance received; Tarvis is continuing",
+        message: architect.guidance,
+        architect,
+      });
+
+      messages.push({
+        role: "user",
+        content:
+          "ARCHITECT GUIDANCE — CONTINUE THE TASK.\n" +
+          "You are still responsible for implementation and verification. Do not merely describe the fix; inspect the actual code and execute the necessary actions.\n\n" +
+          "GUIDANCE:\n" + architect.guidance +
+          "\n\nNEXT ACTIONS:\n- " + architect.actions.join("\n- ")
+      });
+
+      return null;
+    } catch (error) {
+      const failures = error.failures || [];
+      const failureSummary = failures.length
+        ? failures.map(item => item.provider + ": " + item.error).join(" | ")
+        : error.message;
+
+      await patch({
+        status: "needs_help",
+        phase: "FIX",
+        architectHelp: {
+          ...help,
+          status: "needs_help",
+          controller: "unavailable",
+          providerFailures: failures,
+        },
+        controllerState: state.controllerState,
+        lastAction: "architect_unavailable",
+        lastError: failureSummary,
+      });
+      await event("architect_unavailable", {
+        activity: "Architect is unavailable",
+        message: failureSummary,
+        help: state.architectHelp,
+      });
+      await syncKeepAwake(false);
+      if (taskId) activeTaskControllers.delete(taskId);
+      return "Tarvis reached a blocker, but no Architect provider was available: " + failureSummary;
+    }
   }
 
   async function syncKeepAwake(active) {
