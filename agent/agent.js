@@ -12,6 +12,7 @@ const {
 const codingWorker = require("./tools/codingWorker");
 const { buildTaskSpec } = require("./codyPlanner");
 const { reviewChanges, judgeInvestigation } = require("./codyReviewer");
+const { buildTaskReport } = require("./codyReport");
 
 const host = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
 const MODEL = process.env.TARVIS_CODY_MODEL || "qwen3:8b";
@@ -26,6 +27,7 @@ const MAX_TOOL_RESULT_CHARS = 12000;
 const MAX_CONTEXT_SUMMARY_CHARS = 3200;
 const MAX_REPEATABLE_TOOL_CALLS = 3;
 const MAX_NO_PROGRESS_TURNS = 4;
+const MAX_REASSESSMENTS_BEFORE_HELP = 2;
 
 const activeTaskControllers = new Map();
 
@@ -371,6 +373,9 @@ async function runAgent(task, options = {}) {
       evidence: [],
       review: null,
       contextSummary: null,
+      architectHelp: null,
+      improvementCandidates: [],
+      report: null,
     };
   }
 
@@ -417,6 +422,14 @@ async function runAgent(task, options = {}) {
   };
 
   async function finish(status, answer, phase = status === "completed" ? "COMPLETE" : state.phase) {
+    const finalReport = buildTaskReport({
+      ...state,
+      status,
+      phase,
+      changedFiles: unique(state.changedFiles),
+      inspectedFiles: unique(state.inspectedFiles),
+    });
+    const finalAnswer = status === "completed" ? finalReport.markdown : answer;
     await patch({
       status,
       phase,
@@ -424,13 +437,61 @@ async function runAgent(task, options = {}) {
       lastError: status === "completed" ? null : state.lastError,
       changedFiles: unique(state.changedFiles),
       inspectedFiles: unique(state.inspectedFiles),
+      report: finalReport,
     });
     await event(status === "completed" ? "task_completed" : "task_paused", {
-      message: answer,
+      message: finalAnswer,
+      report: finalReport,
     });
     await syncKeepAwake(false);
     if (taskId) activeTaskControllers.delete(taskId);
-    return answer;
+    return finalAnswer;
+  }
+
+  async function escalateToArchitect(reason, details = {}) {
+    const current = state.controllerState || {};
+    const escalationCount = Number(current.architectEscalations || 0) + 1;
+    const help = {
+      status: "needs_help",
+      reason: String(reason),
+      question: String(details.question || "Cody could not safely make further progress and needs architectural guidance."),
+      evidence: {
+        lastError: state.lastError || null,
+        lastTool: state.lastTool || null,
+        changedFiles: unique(state.changedFiles),
+        inspectedFiles: unique(state.inspectedFiles),
+        tests: state.tests || [],
+        review: state.review || null,
+        recentEvents: Array.isArray(state.events) ? state.events.slice(-12) : [],
+      },
+      escalationCount,
+      at: new Date().toISOString(),
+    };
+    state.architectHelp = help;
+    state.controllerState = {
+      ...current,
+      architectEscalations: escalationCount,
+      noProgressTurns: 0,
+      recentToolCalls: [],
+    };
+    state.phase = "FIX";
+    await patch({
+      status: "needs_help",
+      phase: "FIX",
+      architectHelp: help,
+      controllerState: state.controllerState,
+      lastAction: "needs_architect_help",
+      lastError: reason,
+    });
+    await event("architect_help_requested", {
+      activity: "Waiting for architect review",
+      message: reason,
+      question: help.question,
+      help,
+    });
+    await syncKeepAwake(false);
+    if (taskId) activeTaskControllers.delete(taskId);
+    return "Cody needs architect review before it can safely continue. " + reason;
   }
 
   async function syncKeepAwake(active) {
@@ -906,26 +967,37 @@ async function runAgent(task, options = {}) {
       };
 
       if (noProgressTurns >= MAX_NO_PROGRESS_TURNS) {
+        const reassessments = Number(controller.reassessments || 0) + 1;
         const reason =
           "Cody has gathered evidence without making progress for " +
           MAX_NO_PROGRESS_TURNS +
-          " consecutive steps. It must reassess before continuing.";
-        state.lastError = reason;
-        state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
+          " consecutive steps.";
         state.controllerState = {
           ...state.controllerState,
+          reassessments,
           noProgressTurns: 0,
           recentToolCalls: []
         };
+        if (reassessments >= MAX_REASSESSMENTS_BEFORE_HELP) {
+          return escalateToArchitect(
+            reason + " It has already reassessed " + (reassessments - 1) + " time(s) without resolving the blocker.",
+            {
+              question: "What architectural approach should Cody take next?",
+            }
+          );
+        }
+        state.lastError = reason + " Cody must reassess before continuing.";
+        state.phase = state.changedFiles.length > 0 ? "TEST" : "IMPLEMENT";
         await event("no_progress_detected", {
           message: reason,
-          activity: "Reassessing after no progress"
+          activity: "Reassessing after no progress",
+          reassessments
         });
         messages.push({
           role: "user",
           content:
             reason +
-            " Stop repeating inspection. Re-evaluate the acceptance criteria and perform the next concrete action."
+            " Stop repeating inspection. Re-evaluate the acceptance criteria, choose a different approach, and perform the next concrete action."
         });
       }
     }
@@ -945,6 +1017,10 @@ async function runAgent(task, options = {}) {
           changedFiles: state.changedFiles,
         });
         state.review = review;
+        state.improvementCandidates = [
+          ...(state.improvementCandidates || []),
+          ...(Array.isArray(review.improvementCandidates) ? review.improvementCandidates : [])
+        ].slice(-20);
         state.controllerState = {
           ...(state.controllerState || {}),
           reviewRequiresEdit: !review.approved,
@@ -957,6 +1033,23 @@ async function runAgent(task, options = {}) {
         await event("review_completed", review);
 
         if (!review.approved) {
+          const repeatedReviewCount = Number((state.controllerState || {}).reviewRejections || 0) + 1;
+          state.controllerState = {
+            ...(state.controllerState || {}),
+            reviewRejections: repeatedReviewCount
+          };
+          await patch({
+            controllerState: state.controllerState,
+            improvementCandidates: state.improvementCandidates
+          });
+          if (repeatedReviewCount >= 2) {
+            return escalateToArchitect(
+              "The independent reviewer rejected the implementation twice.",
+              {
+                question: "Please decide which review finding should drive the next implementation change and whether Cody itself needs an improvement.",
+              }
+            );
+          }
           messages.push({
             role: "user",
             content:
