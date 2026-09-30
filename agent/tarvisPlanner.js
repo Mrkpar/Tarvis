@@ -53,6 +53,7 @@ async function buildTaskSpec(task, mode, workspace) {
             "Do not solve the task. Return JSON only with keys: goal, mode, workspace, " +
             "acceptanceCriteria (array), investigationQuestions (array), verificationCommands (array), constraints (array). " +
             "Acceptance criteria must describe observable success, not implementation preferences. " +
+            "For development requests, make it explicit that the requested behavior must be implemented in the real repository and verified; do not turn the task into a design suggestion or code example. " +
             "Never invent paths or commands; verificationCommands may be empty."
         },
         {
