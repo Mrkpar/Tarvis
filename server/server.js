@@ -88,8 +88,6 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.static("public"));
 
-
-
 /* ===== AUTH / NEW USER PROFILE ===== */
 
 app.post("/auth/profile", requireAuth, async (req, res) => {
@@ -346,65 +344,37 @@ app.post("/chat/stream", requireAuth, requirePermission("chat"), async (req, res
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
 
-    // General action detector.
-    // This decides whether the request potentially requires a real-world
-    // action/tool. The Agent then decides which specific tool to use.
     const actionPatterns = [
-      // English
       /\b(turn|switch)\s+(it|them|this|that|the|my|your)?\s*(on|off)\b/i,
       /\b(turn|switch)\s+on\b/i,
       /\b(turn|switch)\s+off\b/i,
       /\b(play|pause|resume|stop|start|open|close|enable|disable)\b/i,
       /\b(set|change)\s+.+\s+(to|at)\b/i,
-
-      // German
       /\b(schalte|schalten)\b.*\b(ein|aus)\b/i,
       /\b(mach|macht)\b.*\b(an|aus)\b/i,
       /\b(oeffne|offne|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ffne|schliesse|schlieÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½e|starte|stoppe|spiele)\b/i,
-
-      // Hungarian
       /\b(kapcsold|kapcsolja|kapcsolj)\b.*\b(be|ki|fel|le)\b/i,
       /\b(nyisd|nyissa|nyiss)\b.*\b(ki|meg)\b/i,
       /\b(zard|zÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½rd|zarja|zÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½rja)\b.*\b(be|le)\b/i,
       /\b(inditsd|indÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½tsd|indits|indÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½ts|allitsd|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½llÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½tsd)\b/i,
-
-      // Italian
       /\b(accendi|spegni|apri|chiudi|avvia|ferma|riproduci)\b/i,
-
-      // Spanish
       /\b(enciende|apaga|abre|cierra|inicia|para|reproduce)\b/i,
-
-      // French
       /\b(allume|eteins|ÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½teins|ouvre|ferme|demarre|dÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½marre|arrete|arrÃƒÆ’Ã‚Â¯Ãƒâ€šÃ‚Â¿Ãƒâ€šÃ‚Â½te|joue)\b/i,
     ];
 
-    // Self-development detector.
-    // These requests must reach the autonomous Agent even when they do not
-    // contain a normal real-world action such as "play", "turn on", etc.
     const selfDevelopmentPatterns = [
-      // English
       /\b(build|develop|create|implement|add|design)\b.*\b(new )?(capability|tool|feature|integration)\b.*\b(for yourself|to yourself|for tarvis|to tarvis)\b/i,
       /\b(build|develop|create|implement|add|design)\b.*\b(yourself|your own capabilities|your own tools|your own features)\b/i,
       /\b(teach|train|improve)\s+yourself\b/i,
       /\b(self[- ]development|self[- ]improvement)\b/i,
       /\b(make|enable)\s+yourself\b.*\b(able|capable)\b/i,
       /\bautonomously\b.*\b(build|develop|create|implement|add|modify)\b/i,
-
-      // German
       /\b(baue|entwickle|erstelle|implementiere|fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼ge|hinzu)\b.*\b(fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤higkeit|faehigkeit|tool|funktion|integration)\b.*\b(fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼r dich selbst|fuer dich selbst|fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼r tarvis|fuer tarvis)\b/i,
       /\b(bring dir selbst|lerne selbst|entwickle dich selbst|verbessere dich selbst)\b/i,
-
-      // Hungarian
-      /\b(ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tsd|epitsd|fejleszd|hozd lÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©tre|hozd letre|implementÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ld|implementald)\b.*\b(kÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pessÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©g|kepesseg|eszkÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶z|eszkoz|funkciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³|funkcio|integrÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³|integracio)\b.*\b(magadnak|magad szÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ra|magad szamara|tarvisnak)\b/i,
+      /\b(ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tsd|epitsd|fejleszd|hozd lÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©tre|hozd letre|implementÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ld|implementald)\b.*\b(kÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©pessÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©g|kepesseg|eszkÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶z|eszkoz|funkciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³|funkcio|integrÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ciÃƒÆ’†â€™Ãƒâ€šÃ‚Â³|integracio)\b.*\b(magadnak|magad szÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡ra|magad szamara|tarvisnak)\b/i,
       /\b(fejleszd magad|tanÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â­tsd magad|tanitsd magad)\b/i,
-
-      // Italian
       /\b(costruisci|sviluppa|crea|implementa|aggiungi)\b.*\b(capacitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â |capacita|strumento|funzione|integrazione)\b.*\b(per te stesso|per tarvis)\b/i,
-
-      // Spanish
       /\b(construye|desarrolla|crea|implementa|aÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â±ade|anade)\b.*\b(capacidad|herramienta|funciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n|funcion|integraciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n|integracion)\b.*\b(para ti mismo|para tarvis)\b/i,
-
-      // French
       /\b(construis|dÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©veloppe|developpe|crÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©e|cree|implÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©mente|implemente|ajoute)\b.*\b(capacitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©|capacite|outil|fonctionnalitÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©|fonctionnalite|intÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â©gration|integration)\b.*\b(pour toi-mÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Âªme|pour toi meme|pour tarvis)\b/i,
     ];
 
@@ -668,12 +638,40 @@ app.get(
   }
 );
 
-
-
 /* ===== OWNER DEVELOPMENT CONTROLS ===== */
 
 const DEVELOPMENT_ACTIONS = new Set(["pull", "restart", "all"]);
 const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
+const DEVELOPMENT_RESTART_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$port = 3000",
+  "$listenerPids = @()",
+  "$netstat = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
+  "foreach ($line in $netstat) {",
+  "  $match = [regex]::Match($line.ToString(), ':3000\\s+.*LISTENING\\s+(\\d+)$')",
+  "  if ($match.Success) { $listenerPids += [int]$match.Groups[1].Value }",
+  "}",
+  "$listenerPids = $listenerPids | Sort-Object -Unique | Where-Object { $_ -ne $PID }",
+  "foreach ($listenerPid in $listenerPids) {",
+  "  taskkill.exe /PID $listenerPid /T /F | Out-Host",
+  "  if ($LASTEXITCODE -ne 0) { throw \`Failed to stop Tarvis process PID $listenerPid.\` }",
+  "}",
+  "$startScript = 'C:\\code\\Tarvis\\start-tarvis.ps1'",
+  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',$startScript) -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
+  "$deadline = (Get-Date).AddSeconds(15)",
+  "do {",
+  "  Start-Sleep -Milliseconds 500",
+  "  $listening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+\\d+$'",
+  "  if ($listening) { exit 0 }",
+  "} while ((Get-Date) -lt $deadline)",
+  "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
+].join("; ");
+
+const DEVELOPMENT_COMMANDS = {
+  pull: "git pull --ff-only origin main",
+  restart: DEVELOPMENT_RESTART_SCRIPT,
+  all: `git pull --ff-only origin main; if ($LASTEXITCODE -eq 0) { ${DEVELOPMENT_RESTART_SCRIPT} } else { exit $LASTEXITCODE }`,
+};
 
 app.post(
   "/admin/development",
@@ -694,24 +692,26 @@ app.post(
       });
     }
 
-    const commands = {
-      pull: "git pull --ff-only origin main",
-      restart: 'Stop-ScheduledTask -TaskName "Tarvis"; Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName "Tarvis"',
-      all: 'git pull --ff-only origin main; if ($LASTEXITCODE -eq 0) { Stop-ScheduledTask -TaskName "Tarvis"; Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName "Tarvis" } else { exit $LASTEXITCODE }',
-    };
-
     try {
       const result = await codingWorker.runCommand(
-        commands[action],
+        DEVELOPMENT_COMMANDS[action],
         DEVELOPMENT_WORKSPACE
       );
 
       const success = Number(result?.exitCode ?? 1) === 0;
 
+      if (!success) {
+        console.error("[ADMIN DEVELOPMENT FAILED]", action, {
+          exitCode: result?.exitCode ?? 1,
+          stdout: result?.stdout || "",
+          stderr: result?.stderr || "",
+        });
+      }
+
       res.status(success ? 200 : 500).json({
         success,
         action,
-        command: commands[action],
+        command: DEVELOPMENT_COMMANDS[action],
         message: success
           ? action === "pull"
             ? "Tarvis development copy pulled successfully on Shadow."
@@ -878,8 +878,6 @@ app.get("/agent/tasks/:taskId/events", requireAuth, requirePermission("chat"), a
   }
 });
 
-
-
 app.post("/agent/tasks/active/stop", requireAuth, requirePermission("chat"), async (req, res) => {
   try {
     const task = listTasks().find((item) => item.status === "running");
@@ -960,9 +958,3 @@ function startServer() {
 module.exports = {
   startServer,
 };
-
-
-
-
-
-
