@@ -290,7 +290,12 @@ function buildSystemPrompt({ task, mode, phase, plan, workspace, state }) {
     "",
     "For investigation-only tasks: do not modify files. Gather evidence, trace the implementation, and answer only when the evidence judge agrees the requested question can be answered.",
     "",
-    "For implementation tasks: the task is not complete merely because a file changed. It requires relevant verification, independent review, and final saved-file verification.",
+    "For implementation tasks, this is an EXECUTION task, not an advice or documentation task.",
+    "Do not answer by proposing code, listing hypothetical files, describing what someone should change, or saying that a change was made unless you actually used the editing tools and verified the saved result.",
+    "For implementation tasks, the required outcome is a real saved change in the approved workspace. If the requested behavior is already present, inspect and verify the existing implementation instead of inventing a second implementation.",
+    "Before producing a final answer for an implementation task, you must have concrete tool evidence: relevant source inspected, requested change actually performed when needed, and verification run. A prose-only answer is never completion.",
+    "If you are unsure which file to edit, investigate the real repository structure with tools first. Never invent paths such as src/components/... when the repository does not contain them.",
+    "For implementation tasks, prefer the smallest change that matches the existing project's actual architecture and naming conventions.",
     "For self-development tasks: you are explicitly allowed to improve Cody/Tarvis agent code inside the approved workspace. Treat agent/agent.js, agent/taskStore.js, agent/toolRegistry.js and related agent files as normal source code.",
     "For self-development tasks: never remove or weaken the user stop mechanism, workspace restrictions, destructive-command protection, authentication, or verification gates just to make a task easier.",
     "When a tool fails, diagnose the evidence. Do not repeat the exact same failed action blindly. After repeated failure, choose a different approach or explain the blocker."
