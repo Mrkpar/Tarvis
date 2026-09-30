@@ -60,7 +60,11 @@ function getBuildSha() {
 
 const BUILD_SHA = getBuildSha();
 
-const ALLOWED_ORIGINS = new Set([\n  "https://tarvis-d3194.web.app",\n  "http://localhost:3000",\n  "http://127.0.0.1:3000"\n]);
+const ALLOWED_ORIGINS = new Set([
+  "https://tarvis-d3194.web.app",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000"
+]);
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
