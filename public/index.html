@@ -271,19 +271,23 @@
     </div>
 
     <form id="chat-form" class="chat-form">
-      <textarea
-        id="message-input"
-        rows="1"
-        placeholder="Talk to Tarvis..."
-        autocomplete="off"
-        spellcheck="false"
-      ></textarea>
+      <div class="chat-input-box">
+        <textarea
+          id="message-input"
+          rows="1"
+          placeholder="Talk to Tarvis..."
+          autocomplete="off"
+          spellcheck="false"
+        ></textarea>
+      </div>
 
-      <div class="chat-form-actions">
-        <button type="submit" id="send-message-button" class="control-button">SEND</button>
-        <button type="button" id="stop-tarvis-button" class="control-button chat-stop-button">
-          STOP TARVIS
-        </button>
+      <div class="chat-actions-box">
+        <div class="chat-form-actions">
+          <button type="submit" id="send-message-button" class="control-button">SEND</button>
+          <button type="button" id="stop-tarvis-button" class="control-button chat-stop-button">
+            STOP TARVIS
+          </button>
+        </div>
       </div>
     </form>
 
