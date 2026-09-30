@@ -157,10 +157,7 @@ function formatChatTimestamp(timestamp) {
   if (!timestamp) return "";
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString([], {
-    dateStyle: "short",
-    timeStyle: "short"
-  });
+  return date.toLocaleTimeString();
 }
 
 function addChatTimestamp(message, timestamp) {
