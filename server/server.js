@@ -654,7 +654,7 @@ const DEVELOPMENT_RESTART_SCRIPT = [
   "$listenerPids = $listenerPids | Sort-Object -Unique | Where-Object { $_ -ne $PID }",
   "foreach ($listenerPid in $listenerPids) {",
   "  taskkill.exe /PID $listenerPid /T /F | Out-Host",
-  "  if ($LASTEXITCODE -ne 0) { throw \`Failed to stop Tarvis process PID $listenerPid.\` }",
+  "  if ($LASTEXITCODE -ne 0) { throw 'Failed to stop Tarvis process PID $listenerPid.' }",
   "}",
   "$startScript = 'C:\\code\\Tarvis\\start-tarvis.ps1'",
   "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',$startScript) -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
