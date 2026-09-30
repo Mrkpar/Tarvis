@@ -156,6 +156,16 @@
         <span>OFF</span>
       </button>
     </div>
+
+    <div id="light-status" class="light-status">
+      <span class="status-dot"></span>
+      <span id="light-status-text">Checking...</span>
+    </div>
+
+    <div id="tarvis-status" class="tarvis-status">
+      <span class="status-dot"></span>
+      <span id="tarvis-status-text">offline</span>
+    </div>
   </div>
 </div>
 
@@ -268,10 +278,12 @@
         spellcheck="false"
       ></textarea>
 
-      <button type="submit" id="send-message-button">Send</button>
-      <button type="button" id="stop-tarvis-button" class="chat-stop-button">
-        STOP TARVIS
-      </button>
+      <div class="chat-form-actions">
+        <button type="submit" id="send-message-button" class="control-button">SEND</button>
+        <button type="button" id="stop-tarvis-button" class="control-button chat-stop-button">
+          STOP TARVIS
+        </button>
+      </div>
     </form>
 
   </section>
