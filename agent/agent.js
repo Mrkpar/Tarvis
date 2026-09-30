@@ -445,6 +445,8 @@ async function runAgent(task, options = {}) {
           {
             cwd: workspace,
             expectedChangedFiles: unique(state.changedFiles),
+            baselineDiff: state.controllerState?.baselineDiff || "",
+            baselineStatus: state.controllerState?.baselineStatus || "",
           },
           { signal: abortController.signal }
         );
@@ -760,10 +762,12 @@ async function runAgent(task, options = {}) {
       !(state.controllerState || {}).baselineCaptured) {
     try {
       const baselineDiff = await executeRegisteredTool("git_diff", { cwd: workspace });
+      const baselineStatus = await executeRegisteredTool("git_status", { cwd: workspace });
       state.controllerState = {
         ...(state.controllerState || {}),
         baselineCaptured: true,
         baselineDiff: clip(baselineDiff, 18000),
+        baselineStatus: clip(baselineStatus, 12000),
       };
       await patch({ controllerState: state.controllerState });
       await event("baseline_captured", { workspace });
