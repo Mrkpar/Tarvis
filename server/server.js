@@ -670,6 +670,70 @@ app.get(
 
 
 
+/* ===== OWNER DEVELOPMENT CONTROLS ===== */
+
+const DEVELOPMENT_ACTIONS = new Set(["pull", "restart", "all"]);
+const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
+
+app.post(
+  "/admin/development",
+  requireAuth,
+  requireOwner,
+  async (req, res) => {
+    const action = String(req.body?.action || "").trim().toLowerCase();
+
+    if (!DEVELOPMENT_ACTIONS.has(action)) {
+      return res.status(400).json({
+        error: "Unsupported development action."
+      });
+    }
+
+    if (!codingWorker.enabled()) {
+      return res.status(503).json({
+        error: "Shadow coding worker is not configured."
+      });
+    }
+
+    const commands = {
+      pull: "git pull --ff-only origin main",
+      restart: 'Stop-ScheduledTask -TaskName "Tarvis"; Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName "Tarvis"',
+      all: 'git pull --ff-only origin main; if ($LASTEXITCODE -eq 0) { Stop-ScheduledTask -TaskName "Tarvis"; Start-Sleep -Seconds 2; Start-ScheduledTask -TaskName "Tarvis" } else { exit $LASTEXITCODE }',
+    };
+
+    try {
+      const result = await codingWorker.runCommand(
+        commands[action],
+        DEVELOPMENT_WORKSPACE
+      );
+
+      const success = Number(result?.exitCode ?? 1) === 0;
+
+      res.status(success ? 200 : 500).json({
+        success,
+        action,
+        command: commands[action],
+        message: success
+          ? action === "pull"
+            ? "Tarvis development copy pulled successfully on Shadow."
+            : action === "restart"
+              ? "Tarvis development instance restarted successfully on Shadow."
+              : "Tarvis development copy pulled and restarted successfully on Shadow."
+          : "Development action failed on Shadow.",
+        stdout: result?.stdout || "",
+        stderr: result?.stderr || "",
+        exitCode: result?.exitCode ?? 1,
+      });
+    } catch (error) {
+      console.error("[ADMIN DEVELOPMENT]", action, error);
+      res.status(502).json({
+        success: false,
+        action,
+        error: error.message,
+      });
+    }
+  }
+);
+
 /* ===== OWNER DEPLOYMENT CONTROLS ===== */
 
 const DEPLOY_ACTIONS = new Set(["pull", "hosting", "restart", "all"]);
