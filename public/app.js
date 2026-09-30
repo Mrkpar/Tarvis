@@ -959,8 +959,6 @@ const homeView = document.querySelector(".dashboard");
 const chatView = document.getElementById("chat-view");
 const codyLogView = document.getElementById("tarvis-log-view");
 const codyLog = document.getElementById("tarvis-log");
-const codyLogTaskTitle = document.getElementById("tarvis-log-task-title");
-const codyLogTaskStatus = document.getElementById("tarvis-log-task-status");
 const codyLogRefreshButton = document.getElementById("tarvis-log-refresh-button");
 const codyLogCopyButton = document.getElementById("tarvis-log-copy-button");
 const codyLogClearButton = document.getElementById("tarvis-log-clear-button");
@@ -1077,12 +1075,6 @@ function formatCodyLogEvent(event) {
 function renderCodyLog(task) {
   if (!codyLog || !task) return;
 
-  codyLogTaskTitle.textContent = task.task || "Tarvis task";
-  codyLogTaskStatus.textContent =
-    String(task.status || "unknown").toUpperCase() +
-    " · " + (task.phase || "UNKNOWN") +
-    " · step " + (task.step || 0);
-
   const events = (Array.isArray(task.events) ? task.events : [])
     .filter(event => {
       const eventTime = event.at ? new Date(event.at).getTime() : 0;
@@ -1163,8 +1155,6 @@ async function loadCodyLog(forceRender = false) {
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0] || null;
 
     if (!task) {
-      codyLogTaskTitle.textContent = "No Tarvis task selected";
-      codyLogTaskStatus.textContent = "Waiting for activity...";
       codyLogPlainText = "";
       codyLog.innerHTML = '<div class="tarvis-log-empty">No Tarvis tasks have been recorded yet.</div>';
       return;
@@ -1173,7 +1163,6 @@ async function loadCodyLog(forceRender = false) {
     renderCodyLog(task);
   } catch (error) {
     console.error("Tarvis log error:", error);
-    codyLogTaskStatus.textContent = "Unable to load Tarvis activity.";
     codyLog.innerHTML = '<div class="tarvis-log-empty">Tarvis activity is temporarily unavailable.</div>';
   }
 }
