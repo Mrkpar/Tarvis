@@ -60,12 +60,12 @@ function getBuildSha() {
 
 const BUILD_SHA = getBuildSha();
 
-const ALLOWED_ORIGIN = "https://tarvis-d3194.web.app";
+const ALLOWED_ORIGINS = new Set([\n  "https://tarvis-d3194.web.app",\n  "http://localhost:3000",\n  "http://127.0.0.1:3000"\n]);
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin === ALLOWED_ORIGIN) {
+  if (ALLOWED_ORIGINS.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
   }
 
