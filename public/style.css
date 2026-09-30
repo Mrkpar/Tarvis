@@ -2860,7 +2860,7 @@ Fixed desktop application viewport
 
   .main-content > .chat-view .chat {
     position: absolute;
-    inset: 82px 0 118px 0;
+    inset: 82px 0 170px 0;
     width: auto;
     height: auto;
     min-height: 0;
@@ -2873,7 +2873,7 @@ Fixed desktop application viewport
     position: absolute;
     left: 42px;
     right: 42px;
-    bottom: 102px;
+    bottom: 148px;
     z-index: 3;
   }
 
@@ -2886,6 +2886,38 @@ Fixed desktop application viewport
     margin: 0;
     z-index: 4;
   }
+
+  .main-content > .chat-view > .chat-form .chat-input-box,
+  .main-content > .chat-view > .chat-form .chat-actions-box {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: rgba(13, 34, 44, 0.42);
+  }
+
+  .main-content > .chat-view > .chat-form .chat-input-box {
+    min-height: 58px;
+    padding: 4px 8px;
+  }
+
+  .main-content > .chat-view > .chat-form .chat-actions-box {
+    min-height: 54px;
+    padding: 8px;
+  }
+
+  .main-content > .chat-view > .chat-form .chat-form-actions {
+    justify-content: flex-end;
+    align-items: center;
+    min-height: 36px;
+  }
+
+  .main-content > .chat-view > .chat-form textarea {
+    min-height: 48px;
+    height: 48px;
+    max-height: 48px;
+    padding: 8px 10px;
+  }
 }
 
 @media (max-width: 600px) {
@@ -2895,7 +2927,7 @@ Fixed desktop application viewport
   }
 
   .main-content > .chat-view .chat {
-    padding-bottom: 145px;
+    padding-bottom: 170px;
   }
 
   .main-content > .chat-view > .chat-form {
@@ -2904,5 +2936,30 @@ Fixed desktop application viewport
     z-index: 4;
     margin-left: 18px;
     margin-right: 18px;
+  }
+
+  .main-content > .chat-view > .chat-form .chat-input-box,
+  .main-content > .chat-view > .chat-form .chat-actions-box {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: rgba(13, 34, 44, 0.42);
+  }
+
+  .main-content > .chat-view > .chat-form .chat-input-box {
+    min-height: 58px;
+    padding: 4px 8px;
+  }
+
+  .main-content > .chat-view > .chat-form .chat-actions-box {
+    min-height: 54px;
+    padding: 8px;
+  }
+
+  .main-content > .chat-view > .chat-form .chat-form-actions {
+    justify-content: flex-end;
+    align-items: center;
+    min-height: 36px;
   }
 }
