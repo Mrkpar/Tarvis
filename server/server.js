@@ -645,27 +645,33 @@ const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
 
 const DEVELOPMENT_RESTART_PS1 = [
   "$ErrorActionPreference = 'Stop'",
-  "$listeners = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$')",
-  "foreach ($line in $listeners) {",
-  "  $match = [regex]::Match($line.ToString(), ':3000\\s+.*LISTENING\\s+(\\d+)$')",
-  "  if ($match.Success) {",
-  "    $processId = [int]$match.Groups[1].Value",
-  "    if ($processId -ne $PID) { taskkill.exe /PID $processId /T /F | Out-Null }",
+  "$connections = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
+  "foreach ($connection in $connections) {",
+  "  $processId = [int]$connection.OwningProcess",
+  "  if ($processId -ne $PID) {",
+  "    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue",
   "  }",
   "}",
   "Start-Sleep -Milliseconds 700",
-  "$stillListening = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$')",
+  "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
+  "foreach ($connection in $stillListening) {",
+  "  $processId = [int]$connection.OwningProcess",
+  "  if ($processId -ne $PID) {",
+  "    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue",
+  "  }",
+  "}",
+  "Start-Sleep -Milliseconds 300",
+  "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
   "if ($stillListening.Count -gt 0) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
-  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File','C:\\code\\Tarvis\\start-tarvis.ps1') -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
+  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File','C:\code\Tarvis\start-tarvis.ps1') -WorkingDirectory 'C:\code\Tarvis' | Out-Null",
   "$deadline = (Get-Date).AddSeconds(15)",
   "while ((Get-Date) -lt $deadline) {",
   "  Start-Sleep -Milliseconds 500",
-  "  $up = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$')",
+  "  $up = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
   "  if ($up.Count -gt 0) { exit 0 }",
   "}",
   "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
 ].join("; ");
-
 const DEVELOPMENT_RESTART_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
   Buffer.from(DEVELOPMENT_RESTART_PS1, "utf16le").toString("base64");
