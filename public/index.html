@@ -7,7 +7,7 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20260928-2" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20260930-1" />  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -146,6 +146,10 @@
     <div class="section-label">GARDEN LIGHTS</div>
 
     <div class="light-status" id="light-status"><span class="status-dot"></span><span id="light-status-text">Checking...</span></div>
+    <div class="tarvis-status" id="tarvis-status" aria-live="polite">
+      <span class="status-dot"></span>
+      <span id="tarvis-status-text">Checking...</span>
+    </div>
 
       <div class="light-controls">
       <button class="control-button light-button" data-action="on">
@@ -196,13 +200,9 @@
   <header class="topbar">
     <div>
       <div class="page-label">HOME</div>
-      <h1>Welcome back.</h1>
+      <h1>Home Control.</h1>
     </div>
 
-    <div class="system-status">
-      <span class="status-dot"></span>
-      SYSTEM ONLINE
-    </div>
   </header>
 
   <section class="dashboard">
@@ -288,10 +288,6 @@
         <div class="page-label">TARVIS</div>
         <h1>Activity Log.</h1>
       </div>
-      <div class="system-status">
-        <span class="status-dot"></span>
-        LIVE
-      </div>
     </header>
     <div class="tarvis-log-toolbar">
       <div>
@@ -315,10 +311,6 @@
       <div>
         <div class="page-label">SETTINGS</div>
         <h1>System controls.</h1>
-      </div>
-      <div class="system-status">
-        <span class="status-dot"></span>
-        OWNER
       </div>
     </header>
 
@@ -381,7 +373,7 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20260928-2"></script>
+<script src="app.js?v=20260930-1"></script>
 <script src="login.js"></script>
 
 
