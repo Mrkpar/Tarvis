@@ -2776,3 +2776,67 @@ Fixed desktop application viewport
     margin-right: 18px;
   }
 }
+
+
+/* --------------------------------------------------
+   Chat layout fix
+-------------------------------------------------- */
+
+.chat-view {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-view .chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.chat-view .tarvis-live-status {
+  flex: 0 0 auto;
+}
+
+.chat-view .chat-form {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+  box-sizing: border-box;
+  margin: 0 42px 18px;
+  padding: 10px;
+  overflow: visible;
+}
+
+.chat-form textarea {
+  box-sizing: border-box;
+  max-height: 120px;
+  resize: none;
+}
+
+.chat-form-actions {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+
+.chat-form-actions .control-button {
+  flex: 0 0 auto;
+}
+
+.tarvis-status-label {
+  margin-top: 8px;
+  margin-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+@media (max-width: 700px) {
+  .chat-view .chat-form {
+    margin-left: 18px;
+    margin-right: 18px;
+    margin-bottom: 12px;
+  }
+}
