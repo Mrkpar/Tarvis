@@ -1512,7 +1512,12 @@ async function runDevelopmentAction(action) {
     });
 
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not run development action.");
+    if (!response.ok) {
+      const details = [data.error, data.message, data.stderr, data.stdout]
+        .filter(Boolean)
+        .join("\n");
+      throw new Error(details || "Could not run development action.");
+    }
 
     renderDevelopmentResult(data);
   } catch (error) {
