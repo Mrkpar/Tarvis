@@ -103,19 +103,24 @@ function detectMode(task) {
 }
 
 function inferWorkspace(task, mode) {
-  const explicit = task.match(/C:[TARVIS](?:code|Users[TARVIS]hatsa)[TARVIS][^[TARVIS]s"'\`]+/i);
+  const explicit = task.match(/C:\\(?:code|Users\\[^\\s"'`]+)\\[^\\s"'`]+/i);
   if (explicit) {
     const value = explicit[0].replace(/[.,;:)]+$/, "");
-    if (value.toLowerCase().startsWith("c:[TARVIS]code[TARVIS]tarvis")) return "C:[TARVIS]code[TARVIS]Tarvis";
-    if (value.toLowerCase().startsWith("c:[TARVIS]code[TARVIS]")) {
-      return value.split("[TARVIS]").slice(0, 4).join("[TARVIS]");
-    }
+    if (value.toLowerCase().startsWith("c:\\code\\tarvis")) return "C:\\code\\Tarvis";
+    if (value.toLowerCase().startsWith("c:\\code\\codylab")) return "C:\\code\\CodyLab";
+    if (value.toLowerCase().startsWith("c:\\code\\")) return value.split("\\").slice(0, 3).join("\\");
     return value;
   }
-  if (mode === "self-development" || /\btarvis\b/i.test(task)) {
-    return "C:[TARVIS]code[TARVIS]Tarvis";
+
+  if (/\bcodylab\b/i.test(task)) {
+    return process.env.TARVIS_CODYLAB_WORKSPACE || "C:\\code\\CodyLab";
   }
-  return "C:[TARVIS]code";
+
+  if (mode === "self-development" || /\btarvis\b/i.test(task)) {
+    return "C:\\code\\Tarvis";
+  }
+
+  return "C:\\code";
 }
 
 function normalizeArgs(args) {
