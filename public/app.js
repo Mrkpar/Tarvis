@@ -1548,10 +1548,45 @@ if (developmentButtons[2]) {
   });
 }
 
+async function getWebBuildFingerprint() {
+  try {
+    const urls = [
+      "index.html",
+      "style.css",
+      "app.js",
+      "login.js",
+      "permissions.js",
+      "firebase.js",
+      "marked.umd.js"
+    ];
+
+    const contents = await Promise.all(
+      urls.map(async (url) => {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("Could not load " + url);
+        return url + "\n" + await response.text();
+      })
+    );
+
+    const payload = new TextEncoder().encode(contents.join("\n---\n"));
+    const digest = await crypto.subtle.digest("SHA-256", payload);
+    return Array.from(new Uint8Array(digest))
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 7);
+  } catch (error) {
+    console.warn("Web build fingerprint failed:", error);
+    return "unavailable";
+  }
+}
+
 async function loadTarvisVersion() {
-  const versionElement = document.getElementById("sidebar-version");
-  const buildElement = document.getElementById("sidebar-build");
-  if (!versionElement || !buildElement) return;
+  const berryElement = document.getElementById("sidebar-version-berry");
+  const webElement = document.getElementById("sidebar-version-web");
+  const codyElement = document.getElementById("sidebar-version-cody");
+  if (!berryElement || !webElement || !codyElement) return;
+
+  webElement.textContent = await getWebBuildFingerprint();
 
   try {
     const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
@@ -1559,11 +1594,13 @@ async function loadTarvisVersion() {
     const response = await fetch(API_BASE_URL + "/version", { headers });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Version lookup failed.");
-    versionElement.childNodes[0].textContent = "Tarvis " + data.version + " ";
-    buildElement.textContent = "build " + data.build;
+
+    berryElement.textContent = data.build || "unknown";
+    codyElement.textContent = data.codyBuild || "unknown";
   } catch (error) {
-    console.warn("Tarvis version lookup failed:", error);
-    buildElement.textContent = "build unavailable";
+    console.warn("Tarvis component version lookup failed:", error);
+    berryElement.textContent = "unavailable";
+    codyElement.textContent = "unavailable";
   }
 }
 
