@@ -211,10 +211,10 @@ function phaseTools(allTools, phase, mode) {
     INVESTIGATE: ["repo_map", "list_directory", "read_file", "search_files", "git_status", "git_diff"],
     PLAN: ["repo_map", "list_directory", "read_file", "search_files", "git_status", "git_diff"],
     IMPLEMENT: ["repo_map", "list_directory", "read_file", "search_files", "write_file", "edit_file", "git_status", "git_diff"],
-    TEST: ["read_file", "search_files", "run_command", "git_status", "git_diff"],
+    TEST: ["read_file", "search_files", "run_command", "git_status", "git_diff", "verify_deployable"],
     FIX: ["read_file", "search_files", "write_file", "edit_file", "run_command", "git_status", "git_diff"],
     REVIEW: ["read_file", "search_files", "run_command", "git_status", "git_diff"],
-    VERIFY: ["read_file", "git_status", "git_diff"],
+    VERIFY: ["read_file", "git_status", "git_diff", "verify_deployable"],
     COMPLETE: ["read_file", "git_status", "git_diff"],
     GENERAL: allTools.map(t => t.function.name),
   };
@@ -432,6 +432,49 @@ async function runAgent(task, options = {}) {
   };
 
   async function finish(status, answer, phase = status === "completed" ? "COMPLETE" : state.phase) {
+    if (status === "completed" && (mode === "development" || mode === "self-development")) {
+      let deploymentVerification;
+      try {
+        deploymentVerification = await executeRegisteredTool(
+          "verify_deployable",
+          {
+            cwd: workspace,
+            expectedChangedFiles: unique(state.changedFiles),
+          },
+          { signal: abortController.signal }
+        );
+      } catch (error) {
+        deploymentVerification = {
+          deployable: false,
+          deploymentPerformed: false,
+          reason: "Deployability verification failed to execute: " + error.message,
+        };
+      }
+
+      state.deploymentVerification = deploymentVerification;
+
+      if (!deploymentVerification.deployable) {
+        state.lastError = deploymentVerification.reason;
+        await patch({
+          status: "paused",
+          phase: "TEST",
+          lastAction: "deployability_verification_failed",
+          lastError: deploymentVerification.reason,
+          deploymentVerification,
+          changedFiles: unique(state.changedFiles),
+          inspectedFiles: unique(state.inspectedFiles),
+        });
+        await event("deployability_verification_failed", {
+          activity: "Saved-file verification rejected completion",
+          message: deploymentVerification.reason,
+          verification: deploymentVerification,
+        });
+        await syncKeepAwake(false);
+        if (taskId) activeTaskControllers.delete(taskId);
+        return "Tarvis did not declare this implementation complete. Mechanical saved-file/deployability verification failed: " + deploymentVerification.reason;
+      }
+    }
+
     const finalReport = buildTaskReport({
       ...state,
       status,
