@@ -763,10 +763,8 @@ async function updateTarvisStatus() {
     const data = await response.json();
     const online =
       response.ok &&
-      (
-        data.online === true ||
-        (data.shadow === true && data.ollama === true)
-      );
+      data.shadow === true &&
+      data.ollama === true;
     renderTarvisStatus(online);
   } catch (error) {
     console.debug("Tarvis status unavailable:", error.message);
