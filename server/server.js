@@ -642,6 +642,7 @@ app.get(
 
 const DEVELOPMENT_ACTIONS = new Set(["pull", "restart", "all"]);
 const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
+
 const DEVELOPMENT_RESTART_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
   "$port = 3000",
@@ -653,15 +654,21 @@ const DEVELOPMENT_RESTART_SCRIPT = [
   "}",
   "$listenerPids = $listenerPids | Sort-Object -Unique | Where-Object { $_ -ne $PID }",
   "foreach ($listenerPid in $listenerPids) {",
-  "  taskkill.exe /PID $listenerPid /T /F | Out-Host",
+  "  try {",
+  "    taskkill.exe /PID $listenerPid /T /F 2>&1 | Out-Host",
+  "  } catch {",
+  "    # The process may have exited between netstat and taskkill. That is fine.",
+  "  }",
   "}",
-  "Start-Sleep -Milliseconds 500",
-  "$stillListening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+\\d+  "$startScript = 'C:\\code\\Tarvis\\start-tarvis.ps1'",
+  "Start-Sleep -Milliseconds 700",
+  "$stillListening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
+  "if ($stillListening) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
+  "$startScript = 'C:\\code\\Tarvis\\start-tarvis.ps1'",
   "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',$startScript) -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
   "$deadline = (Get-Date).AddSeconds(15)",
   "do {",
   "  Start-Sleep -Milliseconds 500",
-  "  $listening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+\\d+$'",
+  "  $listening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
   "  if ($listening) { exit 0 }",
   "} while ((Get-Date) -lt $deadline)",
   "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
