@@ -3018,3 +3018,41 @@ Fixed desktop application viewport
     min-width: 110px;
   }
 }
+
+
+/* FINAL DESKTOP CHAT COMPOSER VISIBILITY */
+@media (min-width: 601px) {
+  .main-content > .chat-view > #chat-form.chat-form {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: absolute !important;
+    left: 42px !important;
+    right: 42px !important;
+    bottom: 18px !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    z-index: 50 !important;
+    margin: 0 !important;
+  }
+
+  .main-content > .chat-view > #chat-form.chat-form .chat-form-actions {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  .main-content > .chat-view > #chat-form.chat-form .chat-form-actions .control-button {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+}
