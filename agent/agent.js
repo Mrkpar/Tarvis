@@ -198,6 +198,11 @@ function safeCommand(command, task) {
     /rm\s+-rf\b/i,
     /del\s+\/s\b/i,
     /format\s+[a-z]:/i,
+    /firebase\s+deploy\b/i,
+    /firebase\s+hosting:channel:deploy\b/i,
+    /vercel\b.*--prod\b/i,
+    /netlify\s+deploy\b.*--prod\b/i,
+    /npm\s+publish\b/i,
   ];
   if (dangerous.some(re => re.test(value)) && !/\b(explicitly|push|reset|clean|delete|remove|format)\b/i.test(task)) {
     return { allowed: false, reason: "Potentially destructive command blocked by Cody safety policy." };
