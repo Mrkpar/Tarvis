@@ -3251,3 +3251,180 @@ Fixed desktop application viewport
   }
 }
 
+
+
+/* =========================================================
+   CHAT COMPOSER — FINAL CLEAN LAYOUT
+   The message list scrolls; the composer is always visible.
+========================================================= */
+
+.chat-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.chat-view > .chat-topbar {
+  flex: 0 0 auto;
+}
+
+.chat-view > .chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 24px 42px 18px;
+}
+
+.chat-view > .tarvis-live-status {
+  flex: 0 0 auto;
+  margin: 0 42px 8px;
+}
+
+.chat-view > .chat-composer {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  display: flex !important;
+  flex-direction: column;
+  gap: 9px;
+  width: auto;
+  margin: 0 42px 18px !important;
+  padding: 10px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 13px;
+  background: rgba(13, 34, 44, 0.78);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.18);
+  position: static !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 10;
+}
+
+.chat-composer-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(8, 23, 30, 0.72);
+  overflow: hidden;
+}
+
+.chat-composer-input .chat-message-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  height: 58px;
+  max-height: 140px;
+  margin: 0;
+  padding: 13px;
+  border: 0 !important;
+  outline: 0 !important;
+  resize: none;
+  overflow-y: auto;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.chat-message-input::placeholder {
+  color: var(--text-muted);
+}
+
+.chat-message-input:focus {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.chat-composer-actions {
+  display: flex !important;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+}
+
+.chat-composer-button {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-width: 82px;
+  height: 38px;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 0 14px;
+  border: 1px solid var(--border) !important;
+  border-radius: 9px;
+  background: rgba(85, 201, 232, 0.06);
+  color: var(--text-dim);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.chat-composer-button:hover {
+  background: rgba(85, 201, 232, 0.12);
+  border-color: var(--border-bright) !important;
+  color: var(--blue-bright);
+  box-shadow: 0 0 14px rgba(85, 201, 232, 0.06);
+}
+
+.chat-composer-button:active {
+  transform: translateY(1px);
+}
+
+.chat-stop-button {
+  min-width: 118px;
+}
+
+@media (max-width: 600px) {
+  .chat-view > .chat-messages {
+    padding: 18px 14px 14px;
+  }
+
+  .chat-view > .tarvis-live-status {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .chat-view > .chat-composer {
+    margin: 0 14px 10px !important;
+    padding: 8px !important;
+    border-radius: 11px;
+  }
+
+  .chat-composer-input {
+    min-height: 54px;
+  }
+
+  .chat-composer-input .chat-message-input {
+    min-height: 54px;
+    height: 54px;
+    padding: 12px;
+  }
+
+  .chat-composer-actions {
+    justify-content: stretch;
+  }
+
+  .chat-composer-button {
+    flex: 1 1 0 !important;
+    width: 50% !important;
+    min-width: 0;
+  }
+}
