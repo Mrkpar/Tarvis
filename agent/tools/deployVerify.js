@@ -32,7 +32,7 @@ async function readRemote(root, relativePath, signal) {
   return codingWorker.readFile(path.join(root, relativePath), signal);
 }
 
-async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
+async function verifyDeployable(workspace, expectedChangedFiles = [], baselineDiff = "", baselineStatus = "", signal) {
   const root = String(workspace || "").trim();
 
   if (!root) {
@@ -53,6 +53,23 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
     root,
     signal
   );
+  const currentDiff = unwrap(await codingWorker.runCommand(
+    "git diff --no-ext-diff HEAD",
+    root,
+    signal
+  ));
+  const currentStatus = unwrap(statusResult);
+
+  const baselineChangedFiles = [
+    ...new Set([
+      ...parseStatus(baselineStatus),
+      ...parseChangedFiles(baselineDiff)
+    ])
+  ];
+  const baselineDiffText = String(baselineDiff || "").trim();
+  const hasNewWorkingTreeEvidence =
+    currentDiff.trim() !== baselineDiffText ||
+    currentStatus.trim() !== String(baselineStatus || "").trim();
 
   const actualChangedFiles = [
     ...new Set([...parseStatus(statusResult), ...parseChangedFiles(diffResult)])
@@ -162,6 +179,24 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
     hosting = null;
   }
 
+  if (!hasNewWorkingTreeEvidence) {
+    return {
+      deployable: false,
+      deploymentPerformed: false,
+      actualChangedFiles,
+      newlyChangedFiles,
+      baselineChangedFiles,
+      expectedChangedFiles: expected,
+      missingExpectedFiles,
+      tests,
+      hosting,
+      reason:
+        "No new saved workspace change was detected after the task baseline. Tarvis cannot claim an implementation that is indistinguishable from the pre-task state.",
+    };
+  }
+
+  const newlyChangedFiles = actualChangedFiles.filter(file => !baselineChangedFiles.includes(file));
+
   if (expected.length === 0) {
     return {
       deployable: false,
@@ -190,6 +225,39 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
     };
   }
 
+  const diffCheckResult = await codingWorker.runCommand(
+    "git diff --check",
+    root,
+    signal
+  );
+  const diffCheckOutput = unwrap(diffCheckResult);
+  const diffCheckExitCode =
+    typeof diffCheckResult?.exitCode === "number"
+      ? diffCheckResult.exitCode
+      : Number.isFinite(Number(diffCheckResult?.code))
+        ? Number(diffCheckResult.code)
+        : null;
+
+  tests.push({
+    command: "git diff --check",
+    passed: diffCheckExitCode === 0,
+    exitCode: diffCheckExitCode,
+    output: diffCheckOutput.slice(-10000),
+  });
+
+  if (diffCheckExitCode !== 0) {
+    return {
+      deployable: false,
+      deploymentPerformed: false,
+      actualChangedFiles,
+      expectedChangedFiles: expected,
+      missingExpectedFiles,
+      tests,
+      hosting,
+      reason: "Git diff validation failed.",
+    };
+  }
+
   const normalize = value => String(value).replace(/\\/g, "/");
   const missingFromGit = expected.filter(file => {
     const wanted = normalize(file);
@@ -201,6 +269,8 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
       deployable: false,
       deploymentPerformed: false,
       actualChangedFiles,
+      newlyChangedFiles,
+      baselineChangedFiles,
       expectedChangedFiles: expected,
       missingExpectedFiles,
       missingFromGit,
