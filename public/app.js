@@ -128,6 +128,7 @@ function restoreActiveTaskInChat(task) {
     <div class="message-text"></div>
   `;
   message.querySelector(".message-text").textContent = taskText;
+  addChatTimestamp(message, task.createdAt);
   chat.appendChild(message);
 
   const tarvisMessage = document.createElement("div");
@@ -143,10 +144,55 @@ function restoreActiveTaskInChat(task) {
     </div>
   `;
   tarvisMessage.querySelector(".message-text").textContent =
-    "Tarvis is still working on this task. This page was refreshed, so the live response is not shown here.";
+    task.status === "running" || task.status === "stopping"
+      ? "Tarvis is still working on this task. This page was refreshed, so the live response is not shown here."
+      : String(task.report?.summary || task.report?.response || "Tarvis finished this task. The final response is available in the task log.");
+  addChatTimestamp(tarvisMessage, task.updatedAt || task.createdAt);
   chat.appendChild(tarvisMessage);
 
   chat.scrollTop = chat.scrollHeight;
+}
+
+function formatChatTimestamp(timestamp) {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString([], {
+    dateStyle: "short",
+    timeStyle: "short"
+  });
+}
+
+function addChatTimestamp(message, timestamp) {
+  const time = document.createElement("div");
+  time.className = "message-time";
+  time.textContent = formatChatTimestamp(timestamp);
+  message.appendChild(time);
+}
+
+async function loadChatHistory() {
+  if (!chat || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/chat/history", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load chat history.");
+
+    chat.innerHTML = "";
+    const messages = Array.isArray(data.messages) ? data.messages : [];
+
+    messages.forEach((message) => {
+      const sender = message.role === "user" ? "You" : "Tarvis";
+      addMessage(sender, message.content, message.timestamp);
+    });
+
+    chat.scrollTop = chat.scrollHeight;
+  } catch (error) {
+    console.error("Chat history error:", error);
+  }
 }
 
 if (form && input && chat) {
@@ -171,7 +217,7 @@ if (form && input && chat) {
 
   resizeMessageInput();
 
-  function addMessage(sender, text) {
+  function addMessage(sender, text, timestamp = new Date().toISOString()) {
     const message = document.createElement("div");
 
     message.classList.add("message");
@@ -222,6 +268,7 @@ if (form && input && chat) {
       textElement.textContent = text;
     }
 
+    addChatTimestamp(message, timestamp);
     chat.appendChild(message);
     chat.scrollTop = chat.scrollHeight;
 
@@ -252,6 +299,7 @@ if (form && input && chat) {
     setCodyStopVisible(true);
     startCodyLiveStatus();
     const textElement = tarvisMessage.querySelector(".message-text");
+    const tarvisMessageTime = tarvisMessage.querySelector(".message-time");
 
     let fullResponse = "";
     let streamFinished = false;
@@ -377,6 +425,9 @@ if (form && input && chat) {
     } finally {
       if (tarvisCopyButton) {
         tarvisCopyButton.style.display = fullResponse ? "inline-flex" : "none";
+      }
+      if (tarvisMessageTime) {
+        tarvisMessageTime.textContent = formatChatTimestamp(new Date().toISOString());
       }
 
       activeChatAbortController = null;
@@ -684,6 +735,33 @@ function renderDashboardLightStatus(isOn) {
 
 const lightStatus = document.getElementById("light-status");
 const lightStatusText = document.getElementById("light-status-text");
+const tarvisStatus = document.getElementById("tarvis-status");
+const tarvisStatusText = document.getElementById("tarvis-status-text");
+
+function renderTarvisStatus(online) {
+  if (!tarvisStatus || !tarvisStatusText) return;
+  tarvisStatus.classList.toggle("is-online", Boolean(online));
+  tarvisStatus.classList.toggle("is-offline", !online);
+  tarvisStatusText.textContent = online ? "online" : "offline";
+}
+
+async function updateTarvisStatus() {
+  if (!tarvisStatus || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/status/tarvis", {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    renderTarvisStatus(response.ok && data.online === true);
+  } catch (error) {
+    console.debug("Tarvis status unavailable:", error.message);
+    renderTarvisStatus(false);
+  }
+}
+
+
 
 async function updateLightStatus() {
   try {
@@ -1080,7 +1158,9 @@ async function loadCodyLog(forceRender = false) {
     if (!response.ok) throw new Error(data.error || "Could not load Tarvis tasks.");
 
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-    const task = tasks[0];
+    const task = tasks
+      .slice()
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0] || null;
 
     if (!task) {
       codyLogTaskTitle.textContent = "No Tarvis task selected";
@@ -1477,7 +1557,10 @@ auth.onAuthStateChanged(async (user) => {
     updateDashboardGateStatus();
     updateLightStatus();
     updateShadowAwakeStatus();
+    updateTarvisStatus();
+    setInterval(updateTarvisStatus, 5000);
     loadTarvisVersion();
+    loadChatHistory();
 
     try {
       const token = await user.getIdToken();
@@ -1491,7 +1574,9 @@ auth.onAuthStateChanged(async (user) => {
 
       const data = await response.json();
       const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-      const task = tasks[0] || null;
+      const task = tasks
+        .slice()
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))[0] || null;
 
       if (task && (task.status === "running" || task.status === "stopping")) {
         setCodyStopVisible(true);
