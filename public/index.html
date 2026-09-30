@@ -7,7 +7,7 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20260930-4" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20260930-5" />  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -261,15 +261,15 @@
       </div>
     </header>
 
-    <div id="chat" class="chat" aria-live="polite"></div>
+    <div id="chat" class="chat-messages" aria-live="polite"></div>
 
     <div id="tarvis-live-status" class="tarvis-live-status" aria-live="polite" style="display:none;">
       <span class="tarvis-live-step" id="tarvis-live-step"></span>
       <span class="tarvis-live-activity" id="tarvis-live-activity"></span>
     </div>
 
-    <form id="chat-form" class="chat-form">
-      <div class="chat-composer-box">
+    <form id="chat-form" class="chat-composer">
+      <div class="chat-composer-input">
         <textarea
           id="message-input"
           class="chat-message-input"
@@ -281,11 +281,11 @@
         ></textarea>
       </div>
 
-      <div class="chat-actions">
-        <button type="submit" id="send-message-button" class="control-button chat-action-button">
+      <div class="chat-composer-actions">
+        <button type="submit" id="send-message-button" class="control-button chat-composer-button">
           SEND
         </button>
-        <button type="button" id="stop-tarvis-button" class="control-button chat-action-button chat-stop-button">
+        <button type="button" id="stop-tarvis-button" class="control-button chat-composer-button chat-stop-button">
           STOP TARVIS
         </button>
       </div>
