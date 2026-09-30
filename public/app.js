@@ -94,6 +94,16 @@ async function pollCodyLiveStatus() {
   }
 }
 
+function scrollChatToBottom() {
+  if (!chat) return;
+  requestAnimationFrame(() => {
+    chat.scrollTop = chat.scrollHeight;
+    requestAnimationFrame(() => {
+      chat.scrollTop = chat.scrollHeight;
+    });
+  });
+}
+
 function startCodyLiveStatus() {
   if (codyLiveTimer) clearInterval(codyLiveTimer);
   pollCodyLiveStatus();
@@ -186,7 +196,7 @@ async function loadChatHistory() {
       addMessage(sender, message.content, message.timestamp);
     });
 
-    chat.scrollTop = chat.scrollHeight;
+    scrollChatToBottom();
   } catch (error) {
     console.error("Chat history error:", error);
   }
@@ -751,7 +761,13 @@ async function updateTarvisStatus() {
       headers: { "Authorization": "Bearer " + token }
     });
     const data = await response.json();
-    renderTarvisStatus(response.ok && data.online === true);
+    const online =
+      response.ok &&
+      (
+        data.online === true ||
+        (data.shadow === true && data.ollama === true)
+      );
+    renderTarvisStatus(online);
   } catch (error) {
     console.debug("Tarvis status unavailable:", error.message);
     renderTarvisStatus(false);
