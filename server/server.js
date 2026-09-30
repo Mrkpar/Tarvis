@@ -4,6 +4,7 @@ const { controlGardenLights } = require("../agent/tools/shelly");
 const { db } = require("./firebaseAdmin");
 const {
   loadConversation,
+  getConversation,
   askTarvis,
   askTarvisStream,
   askTarvisAgent,
@@ -110,6 +111,66 @@ app.post("/auth/profile", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("[AUTH PROFILE]", error);
     res.status(500).json({ error: "Could not create the Tarvis user profile." });
+  }
+});
+
+app.get("/chat/history", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    res.json({
+      messages: getConversation().map((message) => ({
+        role: message.role,
+        content: message.content,
+        timestamp: message.timestamp || null
+      }))
+    });
+  } catch (error) {
+    console.error("[CHAT HISTORY]", error);
+    res.status(500).json({ error: "Could not load Tarvis chat history." });
+  }
+});
+
+app.get("/status/tarvis", requireAuth, requirePermission("chat"), async (req, res) => {
+  try {
+    if (!codingWorker.enabled()) {
+      return res.json({
+        online: false,
+        shadow: false,
+        ollama: false,
+        reason: "Shadow coding worker is not configured."
+      });
+    }
+
+    let shadowOnline = false;
+    let ollamaOnline = false;
+
+    try {
+      await codingWorker.listWorkspaces();
+      shadowOnline = true;
+    } catch {}
+
+    if (shadowOnline) {
+      try {
+        const result = await codingWorker.runCommand(
+          "curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags",
+          process.env.TARVIS_SHADOW_WORKSPACE || process.cwd()
+        );
+        ollamaOnline = Boolean(result);
+      } catch {}
+    }
+
+    res.json({
+      online: shadowOnline && ollamaOnline,
+      shadow: shadowOnline,
+      ollama: ollamaOnline
+    });
+  } catch (error) {
+    console.error("[TARVIS STATUS]", error);
+    res.json({
+      online: false,
+      shadow: false,
+      ollama: false,
+      reason: "Status check failed."
+    });
   }
 });
 
