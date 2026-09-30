@@ -30,7 +30,8 @@ function buildTaskReport(state = {}) {
     ].filter(Boolean).slice(-10),
     improvementCandidates: Array.isArray(state.improvementCandidates)
       ? state.improvementCandidates.slice(-10)
-      : []
+      : [],
+    deploymentVerification: state.deploymentVerification || null
   };
 
   report.markdown = [
@@ -51,6 +52,11 @@ function buildTaskReport(state = {}) {
     "",
     "**Tarvis improvements / candidates**",
     list(report.improvementCandidates, "No Tarvis improvement candidate was identified."),
+    "",
+    "**Deployability verification**",
+    report.deploymentVerification
+      ? "- **Saved changes verified:** " + (report.deploymentVerification.deployable ? "Yes" : "No") + "\n- **Deployment performed:** No"
+      : "- Not run.",
     "",
     "**Result**",
     report.status === "completed"
