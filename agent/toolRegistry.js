@@ -72,7 +72,8 @@ const tools = {
 
   verify_deployable: {
     description: "Mechanically verify that the saved coding changes exist in the approved workspace, that required project files are present, and that the project test command passes when available. This NEVER deploys or publishes anything.",
-    execute: async ({ cwd, expectedChangedFiles = [] }, options = {}) => verifyDeployable(cwd, expectedChangedFiles, options.signal),
+    execute: async ({ cwd, expectedChangedFiles = [], baselineDiff = "", baselineStatus = "" }, options = {}) =>
+      verifyDeployable(cwd, expectedChangedFiles, baselineDiff, baselineStatus, options.signal),
   },
 
 
@@ -294,6 +295,8 @@ case "verify_deployable":
   return {
     cwd: { type: "string", description: "Approved project workspace path." },
     expectedChangedFiles: { type: "array", items: { type: "string" }, description: "Files Tarvis claims to have changed. The verifier checks that they actually exist in the saved workspace." },
+    baselineDiff: { type: "string", description: "Git diff captured before the task started." },
+    baselineStatus: { type: "string", description: "Git status captured before the task started." },
   };
 case "list_directory":
 return {
