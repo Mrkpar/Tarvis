@@ -645,20 +645,19 @@ const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
 
 const DEVELOPMENT_RESTART_PS1 = [
   "$ErrorActionPreference = 'Stop'",
+  "$workspace = 'C:\\code\\Tarvis'",
+  "$stdoutLog = Join-Path $workspace 'shadow-start.stdout.log'",
+  "$stderrLog = Join-Path $workspace 'shadow-start.stderr.log'",
   "$connections = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
   "$ownerIds = @($connections | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)",
   "foreach ($processId in $ownerIds) {",
-  "  if ($processId -gt 0 -and $processId -ne $PID) {",
-  "    taskkill.exe /PID $processId /T /F | Out-Host",
-  "  }",
+  "  if ($processId -gt 0 -and $processId -ne $PID) { taskkill.exe /PID $processId /T /F | Out-Host }",
   "}",
   "Start-Sleep -Milliseconds 1000",
   "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
   "$remainingIds = @($stillListening | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)",
   "foreach ($processId in $remainingIds) {",
-  "  if ($processId -gt 0 -and $processId -ne $PID) {",
-  "    taskkill.exe /PID $processId /T /F | Out-Host",
-  "  }",
+  "  if ($processId -gt 0 -and $processId -ne $PID) { taskkill.exe /PID $processId /T /F | Out-Host }",
   "}",
   "Start-Sleep -Milliseconds 500",
   "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
@@ -666,14 +665,18 @@ const DEVELOPMENT_RESTART_PS1 = [
   "  $remaining = ($stillListening | ForEach-Object { $_.OwningProcess } | Sort-Object -Unique) -join ', '",
   "  throw ('Tarvis is still listening on port 3000 after the restart stop step. Process IDs: ' + $remaining)",
   "}",
-  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File','C:\\code\\Tarvis\\start-tarvis.ps1') -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
+  "Remove-Item $stdoutLog,$stderrLog -Force -ErrorAction SilentlyContinue",
+  "$env:SHELLY_GARDEN_IP = '192.168.100.21'",
+  "Start-Process -FilePath 'C:\\Program Files\\nodejs\\node.exe' -ArgumentList @('index.js') -WorkingDirectory $workspace -WindowStyle Hidden -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog | Out-Null",
   "$deadline = (Get-Date).AddSeconds(15)",
   "while ((Get-Date) -lt $deadline) {",
   "  Start-Sleep -Milliseconds 500",
   "  $up = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
   "  if ($up.Count -gt 0) { exit 0 }",
   "}",
-  "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
+  "$stdout = if (Test-Path $stdoutLog) { (Get-Content $stdoutLog -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine } else { '' }",
+  "$stderr = if (Test-Path $stderrLog) { (Get-Content $stderrLog -Tail 30 -ErrorAction SilentlyContinue) -join [Environment]::NewLine } else { '' }",
+  "throw ('Tarvis did not start listening on port 3000 within 15 seconds. STDOUT: ' + $stdout + ' STDERR: ' + $stderr)"
 ].join("; ");
 const DEVELOPMENT_RESTART_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
