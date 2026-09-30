@@ -2603,3 +2603,176 @@ Fixed desktop application viewport
     left: 190px;
   }
 }
+
+
+/* --------------------------------------------------
+   Unified action buttons, chat scrollbar and statuses
+-------------------------------------------------- */
+
+.control-button,
+.chat-form .control-button,
+.tarvis-copy-button {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(85, 201, 232, 0.06);
+  color: var(--text-dim);
+  font-weight: 500;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s,
+    transform 0.1s;
+}
+
+.control-button:hover,
+.chat-form .control-button:hover,
+.tarvis-copy-button:hover {
+  background: rgba(85, 201, 232, 0.12);
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+  box-shadow: 0 0 14px rgba(85, 201, 232, 0.06);
+}
+
+.control-button:active,
+.chat-form .control-button:active,
+.tarvis-copy-button:active {
+  transform: translateY(1px);
+}
+
+.chat {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(85, 201, 232, 0.55) transparent;
+}
+
+.chat::-webkit-scrollbar {
+  width: 8px;
+}
+
+.chat::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat::-webkit-scrollbar-thumb {
+  background: rgba(85, 201, 232, 0.55);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.chat::-webkit-scrollbar-thumb:hover {
+  background: rgba(85, 201, 232, 0.78);
+  background-clip: padding-box;
+}
+
+.chat-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  margin: 0 42px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: rgba(13, 34, 44, 0.55);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+}
+
+.chat-form textarea {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+}
+
+.chat-form textarea:focus {
+  border: none;
+}
+
+.chat-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chat-form-actions .control-button {
+  width: auto;
+  min-height: 36px;
+  margin-bottom: 0;
+  padding: 0 13px;
+  justify-content: center;
+}
+
+.chat-stop-button {
+  min-width: 110px;
+}
+
+.chat-stop-button:hover {
+  background: rgba(85, 201, 232, 0.12);
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+
+.chat-form textarea::-webkit-scrollbar {
+  width: 7px;
+}
+
+.chat-form textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-form textarea::-webkit-scrollbar-thumb {
+  background: rgba(85, 201, 232, 0.5);
+  border-radius: 999px;
+}
+
+.chat-form textarea {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(85, 201, 232, 0.5) transparent;
+}
+
+.chat .message-time {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.light-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.light-status.is-on {
+  color: var(--blue-bright);
+  background: rgba(85, 201, 232, 0.08);
+}
+
+.light-status.is-on .status-dot {
+  background: var(--blue-bright);
+  box-shadow: 0 0 8px rgba(85, 201, 232, 0.7);
+}
+
+.light-status.is-off .status-dot {
+  background: var(--text-muted);
+  box-shadow: none;
+}
+
+.tarvis-status {
+  margin-top: 5px;
+}
+
+@media (max-width: 700px) {
+  .chat-form {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+}
