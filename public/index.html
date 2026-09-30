@@ -318,6 +318,23 @@
     </header>
 
     <div class="settings-content">
+      <section id="owner-development-section" class="settings-card" style="display:none;">
+        <div class="settings-card-label">OWNER CONTROL</div>
+        <h2>Development Controls</h2>
+        <p class="settings-description">
+          Update the Tarvis development copy on Shadow and restart the local Tarvis Scheduled Task.
+        </p>
+
+        <div class="development-status" id="development-status">Ready.</div>
+        <pre class="deployment-output" id="development-output"></pre>
+
+        <div class="deployment-actions">
+          <button type="button" class="control-button tarvis-log-action" id="development-pull-button">Git Pull Tarvis</button>
+          <button type="button" class="control-button tarvis-log-action" id="development-restart-button">Restart Tarvis</button>
+          <button type="button" class="control-button tarvis-log-action deployment-primary" id="development-all-button">Pull + Restart</button>
+        </div>
+      </section>
+
       <section id="owner-deployment-section" class="settings-card" style="display:none;">
         <div class="settings-card-label">OWNER CONTROL</div>
         <h2>GitHub Deployment</h2>
