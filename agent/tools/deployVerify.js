@@ -1,4 +1,3 @@
-const fs = require("fs");
 const path = require("path");
 const codingWorker = require("./codingWorker");
 
@@ -10,22 +9,18 @@ function unwrap(result) {
   return JSON.stringify(result || {});
 }
 
-function parseStatus(statusResult) {
-  const text = unwrap(statusResult);
-  return text
+function parseStatus(result) {
+  return unwrap(result)
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
-    .filter(line => !/^##\s/.test(line))
-    .map(line => {
-      const match = line.match(/^..\s+(.+)$/);
-      return match ? match[1].trim() : line;
-    });
+    .filter(line => !line.startsWith("## "))
+    .map(line => line.replace(/^[ MADRCU?!]{1,2}\s+/, "").trim())
+    .filter(Boolean);
 }
 
-function parseChangedFiles(diffResult) {
-  const text = unwrap(diffResult);
-  return text
+function parseChangedFiles(result) {
+  return unwrap(result)
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
@@ -33,71 +28,88 @@ function parseChangedFiles(diffResult) {
     .filter(line => !line.startsWith("fatal:"));
 }
 
+async function readRemote(root, relativePath, signal) {
+  return codingWorker.readFile(path.join(root, relativePath), signal);
+}
+
 async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
-  const root = path.resolve(String(workspace || ""));
-  if (!root || !fs.existsSync(root)) {
+  const root = String(workspace || "").trim();
+
+  if (!root) {
     return {
       deployable: false,
       deploymentPerformed: false,
-      reason: "Approved workspace does not exist.",
+      reason: "Approved workspace was not provided.",
     };
   }
 
-  const statusResult = await codingWorker.gitStatus(root, signal);
-  const diffResult = await codingWorker.runCommand("git diff --name-only HEAD", root, signal);
+  const statusResult = await codingWorker.runCommand(
+    "git status --short --branch",
+    root,
+    signal
+  );
+  const diffResult = await codingWorker.runCommand(
+    "git diff --name-only HEAD",
+    root,
+    signal
+  );
 
-  const statusFiles = parseStatus(statusResult)
-    .filter(line => !/^##\s/.test(line))
-    .map(line => line.replace(/^[ MADRCU?!]{1,2}\s+/, "").trim())
-    .filter(Boolean);
-  const diffFiles = parseChangedFiles(diffResult);
+  const actualChangedFiles = [
+    ...new Set([...parseStatus(statusResult), ...parseChangedFiles(diffResult)])
+  ];
 
-  const actualChangedFiles = [...new Set([...statusFiles, ...diffFiles])];
-  const expected = [...new Set((Array.isArray(expectedChangedFiles) ? expectedChangedFiles : [])
-    .map(value => String(value || "").trim())
-    .filter(Boolean))];
+  const expected = [
+    ...new Set(
+      (Array.isArray(expectedChangedFiles) ? expectedChangedFiles : [])
+        .map(value => String(value || "").trim())
+        .filter(Boolean)
+    )
+  ];
 
   const missingExpectedFiles = [];
+
   for (const file of expected) {
-    const absolute = path.resolve(root, file);
-    if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+    try {
+      await readRemote(root, file, signal);
+    } catch {
       missingExpectedFiles.push(file);
     }
   }
 
   let packageJson = null;
-  const packagePath = path.join(root, "package.json");
-  if (fs.existsSync(packagePath)) {
-    try {
-      packageJson = JSON.parse(fs.readFileSync(packagePath, "utf8"));
-    } catch (error) {
-      return {
-        deployable: false,
-        deploymentPerformed: false,
-        actualChangedFiles,
-        expectedChangedFiles: expected,
-        missingExpectedFiles,
-        reason: "package.json is not valid JSON: " + error.message,
-      };
-    }
+
+  try {
+    packageJson = JSON.parse(
+      unwrap(await readRemote(root, "package.json", signal))
+    );
+  } catch {
+    packageJson = null;
   }
 
   const tests = [];
   const testCommand = packageJson?.scripts?.test;
+
   if (testCommand) {
-    const testResult = await codingWorker.runCommand("npm test", root, signal);
+    const testResult = await codingWorker.runCommand(
+      "npm test",
+      root,
+      signal
+    );
     const output = unwrap(testResult);
-    const exitCode = typeof testResult?.exitCode === "number"
-      ? testResult.exitCode
-      : Number.isFinite(Number(testResult?.code))
-        ? Number(testResult.code)
-        : null;
+    const exitCode =
+      typeof testResult?.exitCode === "number"
+        ? testResult.exitCode
+        : Number.isFinite(Number(testResult?.code))
+          ? Number(testResult.code)
+          : null;
+
     tests.push({
       command: "npm test",
       passed: exitCode === 0,
       exitCode,
       output: output.slice(-10000),
     });
+
     if (exitCode !== 0) {
       return {
         deployable: false,
@@ -112,31 +124,29 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
   }
 
   let hosting = null;
-  const firebasePath = path.join(root, "firebase.json");
-  if (fs.existsSync(firebasePath)) {
-    try {
-      const firebase = JSON.parse(fs.readFileSync(firebasePath, "utf8"));
-      const publicDir = String(firebase?.hosting?.public || "").trim();
-      const indexPath = publicDir ? path.join(root, publicDir, "index.html") : "";
-      hosting = {
-        detected: true,
-        publicDirectory: publicDir || null,
-        indexExists: Boolean(indexPath && fs.existsSync(indexPath)),
-        deploymentPerformed: false,
-      };
-      if (publicDir && !hosting.indexExists) {
-        return {
-          deployable: false,
-          deploymentPerformed: false,
-          actualChangedFiles,
-          expectedChangedFiles: expected,
-          missingExpectedFiles,
-          tests,
-          hosting,
-          reason: "Firebase Hosting public directory does not contain index.html.",
-        };
-      }
-    } catch (error) {
+
+  try {
+    const firebase = JSON.parse(
+      unwrap(await readRemote(root, "firebase.json", signal))
+    );
+    const publicDir = String(firebase?.hosting?.public || "").trim();
+    let indexExists = false;
+
+    if (publicDir) {
+      try {
+        await readRemote(root, path.join(publicDir, "index.html"), signal);
+        indexExists = true;
+      } catch {}
+    }
+
+    hosting = {
+      detected: true,
+      publicDirectory: publicDir || null,
+      indexExists,
+      deploymentPerformed: false,
+    };
+
+    if (publicDir && !indexExists) {
       return {
         deployable: false,
         deploymentPerformed: false,
@@ -144,9 +154,12 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
         expectedChangedFiles: expected,
         missingExpectedFiles,
         tests,
-        reason: "firebase.json is not valid JSON: " + error.message,
+        hosting,
+        reason: "Firebase Hosting public directory does not contain index.html.",
       };
     }
+  } catch {
+    hosting = null;
   }
 
   if (expected.length === 0) {
@@ -158,7 +171,8 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
       missingExpectedFiles,
       tests,
       hosting,
-      reason: "Tarvis cannot declare an implementation complete without at least one claimed changed file.",
+      reason:
+        "Tarvis cannot declare an implementation complete without at least one claimed changed file.",
     };
   }
 
@@ -171,13 +185,16 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
       missingExpectedFiles,
       tests,
       hosting,
-      reason: "No saved Git changes were detected. Tarvis did not create a deployable change.",
+      reason:
+        "No saved Git changes were detected. Tarvis did not create a deployable change.",
     };
   }
 
-  const missingFromGit = expected.filter(file => !actualChangedFiles.some(actual =>
-    actual === file || actual.replace(/\\/g, "/") === file.replace(/\\/g, "/")
-  ));
+  const normalize = value => String(value).replace(/\\/g, "/");
+  const missingFromGit = expected.filter(file => {
+    const wanted = normalize(file);
+    return !actualChangedFiles.some(actual => normalize(actual) === wanted);
+  });
 
   if (missingExpectedFiles.length > 0 || missingFromGit.length > 0) {
     return {
@@ -189,7 +206,8 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
       missingFromGit,
       tests,
       hosting,
-      reason: "The files Tarvis claimed to change do not match the saved workspace/Git evidence.",
+      reason:
+        "The files Tarvis claimed to change do not match the saved workspace/Git evidence.",
     };
   }
 
@@ -202,7 +220,8 @@ async function verifyDeployable(workspace, expectedChangedFiles = [], signal) {
     missingFromGit: [],
     tests,
     hosting,
-    reason: "Saved changes exist, expected files are present, and available project verification passed. No deployment was performed.",
+    reason:
+      "Saved changes exist, expected files are present, and available project verification passed. No deployment was performed.",
   };
 }
 
