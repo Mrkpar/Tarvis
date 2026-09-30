@@ -58,6 +58,54 @@ function shortSha() {
   }
 }
 
+function assertCleanWorkingTree() {
+  const output = require("child_process")
+    .execFileSync(
+      "git",
+      ["status", "--porcelain", "--untracked-files=all"],
+      { cwd: ROOT }
+    )
+    .toString()
+    .trim();
+
+  if (output) {
+    throw new Error(
+      "Berry has uncommitted or untracked files. Deployment was stopped so Web can remain tied to an exact Git revision."
+    );
+  }
+}
+
+const DEPLOYMENT_VERSION_FILE = path.join(ROOT, "public", "deployment-version.json");
+
+function writeDeploymentVersion() {
+  const build = shortSha();
+
+  if (build === "unknown") {
+    throw new Error("Could not determine the Git revision for the Web deployment.");
+  }
+
+  fs.writeFileSync(
+    DEPLOYMENT_VERSION_FILE,
+    JSON.stringify({
+      build,
+      deployedAt: new Date().toISOString(),
+    }, null, 2) + "\n",
+    "utf8"
+  );
+
+  return build;
+}
+
+function removeDeploymentVersionFile() {
+  try {
+    if (fs.existsSync(DEPLOYMENT_VERSION_FILE)) {
+      fs.unlinkSync(DEPLOYMENT_VERSION_FILE);
+    }
+  } catch (error) {
+    console.warn("[DEPLOYMENT VERSION] Could not remove temporary version file:", error.message);
+  }
+}
+
 async function pull() {
   return run("git", ["pull", "--ff-only", "origin", "main"], { timeout: 5 * 60 * 1000 });
 }
@@ -71,7 +119,11 @@ async function deployHosting() {
     throw new Error("Firebase service account credentials are missing on Berry.");
   }
 
-  return run("firebase", [
+  assertCleanWorkingTree();
+  const build = writeDeploymentVersion();
+
+  try {
+    return await run("firebase", [
     "deploy",
     "--only",
     "hosting",
@@ -80,12 +132,15 @@ async function deployHosting() {
     "--non-interactive",
     "-m",
     "Tarvis owner deployment",
-  ], {
-    timeout: 15 * 60 * 1000,
-    env: {
-      GOOGLE_APPLICATION_CREDENTIALS: CREDENTIALS,
-    },
-  });
+    ], {
+      timeout: 15 * 60 * 1000,
+      env: {
+        GOOGLE_APPLICATION_CREDENTIALS: CREDENTIALS,
+      },
+    });
+  } finally {
+    removeDeploymentVersionFile();
+  }
 }
 
 async function restart() {
@@ -150,6 +205,7 @@ async function main() {
       success: true,
       action,
       build: shortSha(),
+      webBuild: action === "hosting" || action === "all" ? shortSha() : undefined,
       results,
     };
 
