@@ -661,8 +661,7 @@ const DEVELOPMENT_RESTART_PS1 = [
   "  if (@(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { exit 0 }",
   "}",
   "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
-].join("
-");
+].join("\\n");
 
 const DEVELOPMENT_RESTART_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
@@ -673,10 +672,8 @@ const DEVELOPMENT_ALL_PS1 = [
   "Set-Location 'C:\\code\\Tarvis'",
   "git pull --ff-only origin main",
   "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
-  DEVELOPMENT_RESTART_PS1,
-  ""
-].join("
-");
+  DEVELOPMENT_RESTART_PS1
+].join("\\n");
 
 const DEVELOPMENT_ALL_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
