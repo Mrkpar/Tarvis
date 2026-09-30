@@ -7,7 +7,7 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20260930-3" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20260930-4" />  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -250,20 +250,18 @@
 
 
   <section id="chat-view" class="chat-view" style="display: none;">
-
-    <header class="topbar">
+    <header class="topbar chat-topbar">
       <div>
         <div class="page-label">CHAT</div>
         <h1>Talk to Tarvis.</h1>
       </div>
-
       <div class="system-status">
         <span class="status-dot"></span>
         ONLINE
       </div>
     </header>
 
-    <div id="chat" class="chat"></div>
+    <div id="chat" class="chat" aria-live="polite"></div>
 
     <div id="tarvis-live-status" class="tarvis-live-status" aria-live="polite" style="display:none;">
       <span class="tarvis-live-step" id="tarvis-live-step"></span>
@@ -271,26 +269,27 @@
     </div>
 
     <form id="chat-form" class="chat-form">
-      <div class="chat-input-box">
+      <div class="chat-composer-box">
         <textarea
           id="message-input"
+          class="chat-message-input"
           rows="1"
           placeholder="Talk to Tarvis..."
           autocomplete="off"
           spellcheck="false"
+          aria-label="Message Tarvis"
         ></textarea>
       </div>
 
-      <div class="chat-actions-box">
-        <div class="chat-form-actions">
-          <button type="submit" id="send-message-button" class="control-button">SEND</button>
-          <button type="button" id="stop-tarvis-button" class="control-button chat-stop-button">
-            STOP TARVIS
-          </button>
-        </div>
+      <div class="chat-actions">
+        <button type="submit" id="send-message-button" class="control-button chat-action-button">
+          SEND
+        </button>
+        <button type="button" id="stop-tarvis-button" class="control-button chat-action-button chat-stop-button">
+          STOP TARVIS
+        </button>
       </div>
     </form>
-
   </section>
 
   <section id="tarvis-log-view" class="tarvis-log-view" style="display: none;">
@@ -397,7 +396,7 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20260930-2"></script>
+<script src="app.js?v=20260930-3"></script>
 <script src="login.js"></script>
 
 
