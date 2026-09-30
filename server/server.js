@@ -857,7 +857,7 @@ app.get(
   }
 );
 
-app.get("/version", requireAuth, requirePermission("chat"), async (req, res) => {
+app.get("/version", requireAuth, async (req, res) => {
   let codyBuild = "unavailable";
 
   if (codingWorker.enabled()) {
