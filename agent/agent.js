@@ -204,7 +204,7 @@ function safeCommand(command, task) {
     /netlify\s+deploy\b.*--prod\b/i,
     /npm\s+publish\b/i,
   ];
-  if (dangerous.some(re => re.test(value)) && !/\b(explicitly|push|reset|clean|delete|remove|format)\b/i.test(task)) {
+  if (dangerous.some(re => re.test(value)) && !/\b(explicitly|push|reset|clean|delete|remove|format|deploy|publish)\b/i.test(task)) {
     return { allowed: false, reason: "Potentially destructive command blocked by Cody safety policy." };
   }
   return { allowed: true };
