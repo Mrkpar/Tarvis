@@ -17,6 +17,10 @@ function loadConversation() {
   }
 }
 
+function getConversation() {
+  return conversation.map((message) => ({ ...message }));
+}
+
 function saveConversation() {
   const filePath = path.join(__dirname, "../data/conversation.json");
 
@@ -60,6 +64,7 @@ async function askTarvis(question) {
   conversation.push({
     role: "user",
     content: question,
+    timestamp: new Date().toISOString(),
   });
 
   const contextMessage = createContextMessage(question);
@@ -71,6 +76,7 @@ async function askTarvis(question) {
   conversation.push({
     role: "assistant",
     content: response,
+    timestamp: new Date().toISOString(),
   });
 
   saveConversation();
@@ -103,6 +109,7 @@ async function askTarvisStream(question, onChunk) {
   conversation.push({
     role: "assistant",
     content: fullResponse,
+    timestamp: new Date().toISOString(),
   });
 
   saveConversation();
@@ -116,11 +123,13 @@ async function askTarvisAgent(task) {
   conversation.push({
     role: "user",
     content: task,
+    timestamp: new Date().toISOString(),
   });
 
   conversation.push({
     role: "assistant",
     content: response,
+    timestamp: new Date().toISOString(),
   });
 
   saveConversation();
@@ -130,6 +139,7 @@ async function askTarvisAgent(task) {
 
 module.exports = {
   loadConversation,
+  getConversation,
   saveConversation,
   askTarvis,
   askTarvisStream,
