@@ -868,7 +868,7 @@ app.get("/version", requireAuth, requirePermission("chat"), async (req, res) => 
       );
       const output = String(result?.stdout || "").trim();
       if (Number(result?.exitCode ?? 1) === 0 && output) {
-        codyBuild = output.split(/\\r?\\n/)[0].trim();
+        codyBuild = output.split(/\r?\n/)[0].trim();
       }
     } catch (error) {
       console.warn("[VERSION] Cody build lookup failed:", error.message);
