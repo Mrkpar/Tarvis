@@ -19,6 +19,7 @@ const { gitStatus, gitDiff } = require("./tools/git");
 const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
+const { verifyDeployable } = require("./tools/deployVerify");
 
 const tools = {
   repo_map: {
@@ -67,6 +68,11 @@ const tools = {
   git_diff: {
     description: "Show the current Git diff for the current project workspace.",
     execute: async ({ cwd }, options = {}) => codingWorker.enabled() ? codingWorker.gitDiff(cwd, options.signal) : gitDiff(cwd),
+  },
+
+  verify_deployable: {
+    description: "Mechanically verify that the saved coding changes exist in the approved workspace, that required project files are present, and that the project test command passes when available. This NEVER deploys or publishes anything.",
+    execute: async ({ cwd, expectedChangedFiles = [] }, options = {}) => verifyDeployable(cwd, expectedChangedFiles, options.signal),
   },
 
 
@@ -283,6 +289,12 @@ case "git_diff":
   return {
     cwd: { type: "string", description: "Approved project workspace path." },
   };
+
+case "verify_deployable":
+  return {
+    cwd: { type: "string", description: "Approved project workspace path." },
+    expectedChangedFiles: { type: "array", items: { type: "string" }, description: "Files Tarvis claims to have changed. The verifier checks that they actually exist in the saved workspace." },
+  };
 case "list_directory":
 return {
 path: {
@@ -430,6 +442,9 @@ case "update_task_state":
 
 case "git_status":
 case "git_diff":
+  return ["cwd"];
+
+case "verify_deployable":
   return ["cwd"];
 case "list_directory":
 case "read_file":
