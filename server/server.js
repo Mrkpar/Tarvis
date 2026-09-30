@@ -643,41 +643,49 @@ app.get(
 const DEVELOPMENT_ACTIONS = new Set(["pull", "restart", "all"]);
 const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
 
-const DEVELOPMENT_RESTART_SCRIPT = [
+const DEVELOPMENT_RESTART_PS1 = [
   "$ErrorActionPreference = 'Stop'",
-  "$port = 3000",
-  "$listenerPids = @()",
-  "$netstat = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
-  "foreach ($line in $netstat) {",
-  "  $match = [regex]::Match($line.ToString(), ':3000\\s+.*LISTENING\\s+(\\d+)$')",
-  "  if ($match.Success) { $listenerPids += [int]$match.Groups[1].Value }",
-  "}",
-  "$listenerPids = $listenerPids | Sort-Object -Unique | Where-Object { $_ -ne $PID }",
+  "$listenerPids = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)",
   "foreach ($listenerPid in $listenerPids) {",
-  "  try {",
-  "    taskkill.exe /PID $listenerPid /T /F 2>&1 | Out-Host",
-  "  } catch {",
-  "    # The process may have exited between netstat and taskkill. That is fine.",
+  "  if ($listenerPid -ne $PID) {",
+  "    taskkill.exe /PID $listenerPid /T /F | Out-Null",
   "  }",
   "}",
   "Start-Sleep -Milliseconds 700",
-  "$stillListening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
-  "if ($stillListening) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
-  "$startScript = 'C:\\code\\Tarvis\\start-tarvis.ps1'",
-  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File',$startScript) -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
+  "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
+  "if ($stillListening.Count -gt 0) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
+  "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File','C:\\code\\Tarvis\\start-tarvis.ps1') -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
   "$deadline = (Get-Date).AddSeconds(15)",
-  "do {",
+  "while ((Get-Date) -lt $deadline) {",
   "  Start-Sleep -Milliseconds 500",
-  "  $listening = netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'",
-  "  if ($listening) { exit 0 }",
-  "} while ((Get-Date) -lt $deadline)",
+  "  if (@(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { exit 0 }",
+  "}",
   "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
-].join("; ");
+].join("
+");
+
+const DEVELOPMENT_RESTART_COMMAND =
+  "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
+  Buffer.from(DEVELOPMENT_RESTART_PS1, "utf16le").toString("base64");
+
+const DEVELOPMENT_ALL_PS1 = [
+  "$ErrorActionPreference = 'Stop'",
+  "Set-Location 'C:\\code\\Tarvis'",
+  "git pull --ff-only origin main",
+  "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
+  DEVELOPMENT_RESTART_PS1,
+  ""
+].join("
+");
+
+const DEVELOPMENT_ALL_COMMAND =
+  "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
+  Buffer.from(DEVELOPMENT_ALL_PS1, "utf16le").toString("base64");
 
 const DEVELOPMENT_COMMANDS = {
   pull: "git pull --ff-only origin main",
-  restart: DEVELOPMENT_RESTART_SCRIPT,
-  all: `git pull --ff-only origin main; if ($LASTEXITCODE -eq 0) { ${DEVELOPMENT_RESTART_SCRIPT} } else { exit $LASTEXITCODE }`,
+  restart: DEVELOPMENT_RESTART_COMMAND,
+  all: DEVELOPMENT_ALL_COMMAND,
 };
 
 app.post(
