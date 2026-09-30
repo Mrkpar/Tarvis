@@ -152,15 +152,42 @@ app.get("/status/tarvis", requireAuth, requirePermission("chat"), async (req, re
       shadowOnline = true;
     } catch {}
 
-    if (shadowOnline) {
-      try {
-        const result = await codingWorker.runCommand(
-          "curl -fsS --max-time 3 http://127.0.0.1:11434/api/tags",
-          process.env.TARVIS_SHADOW_WORKSPACE || process.cwd()
+    try {
+      const ollamaHost = process.env.TARVIS_OLLAMA_HOST || "http://127.0.0.1:11434";
+      const ollamaUrl = new URL("/api/tags", ollamaHost);
+      const transport = ollamaUrl.protocol === "https:" ? require("https") : require("http");
+
+      await new Promise((resolve, reject) => {
+        const request = transport.get(
+          ollamaUrl,
+          { timeout: 3000 },
+          (response) => {
+            let body = "";
+            response.on("data", (chunk) => {
+              body += chunk;
+            });
+            response.on("end", () => {
+              if (response.statusCode >= 200 && response.statusCode < 300) {
+                try {
+                  const parsed = JSON.parse(body);
+                  ollamaOnline = Array.isArray(parsed.models);
+                  resolve();
+                } catch {
+                  reject(new Error("Ollama returned invalid JSON."));
+                }
+              } else {
+                reject(new Error("Ollama returned HTTP " + response.statusCode));
+              }
+            });
+          }
         );
-        ollamaOnline = Boolean(result);
-      } catch {}
-    }
+
+        request.on("error", reject);
+        request.on("timeout", () => {
+          request.destroy(new Error("Ollama status request timed out."));
+        });
+      });
+    } catch {}
 
     res.json({
       online: shadowOnline && ollamaOnline,
