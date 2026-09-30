@@ -645,35 +645,24 @@ const DEVELOPMENT_WORKSPACE = "C:\\code\\Tarvis";
 
 const DEVELOPMENT_RESTART_PS1 = [
   "$ErrorActionPreference = 'Stop'",
-  "$listenerPids = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)",
-  "foreach ($listenerPid in $listenerPids) {",
-  "  if ($listenerPid -ne $PID) {",
-  "    taskkill.exe /PID $listenerPid /T /F | Out-Null",
-  "  }",
-  "}",
+  "$listeners = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$')",
+  "foreach ($line in $listeners) { $m = [regex]::Match($line.ToString(), ':3000\\s+.*LISTENING\\s+(\\d+)$'); if ($m.Success) { $p = [int]$m.Groups[1].Value; if ($p -ne $PID) { taskkill.exe /PID $p /T /F | Out-Null } } }",
   "Start-Sleep -Milliseconds 700",
-  "$stillListening = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue)",
-  "if ($stillListening.Count -gt 0) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
+  "$still = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$')",
+  "if ($still.Count -gt 0) { throw 'Tarvis is still listening on port 3000 after the restart stop step.' }",
   "Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-WindowStyle','Hidden','-ExecutionPolicy','Bypass','-File','C:\\code\\Tarvis\\start-tarvis.ps1') -WorkingDirectory 'C:\\code\\Tarvis' | Out-Null",
   "$deadline = (Get-Date).AddSeconds(15)",
-  "while ((Get-Date) -lt $deadline) {",
-  "  Start-Sleep -Milliseconds 500",
-  "  if (@(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue).Count -gt 0) { exit 0 }",
-  "}",
+  "while ((Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500; $up = @(netstat -ano | Select-String ':3000\\s+.*LISTENING\\s+(\\d+)$'); if ($up.Count -gt 0) { exit 0 } }",
   "throw 'Tarvis did not start listening on port 3000 within 15 seconds.'"
-].join("\\n");
+].join("; ");
 
 const DEVELOPMENT_RESTART_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
   Buffer.from(DEVELOPMENT_RESTART_PS1, "utf16le").toString("base64");
 
-const DEVELOPMENT_ALL_PS1 = [
-  "$ErrorActionPreference = 'Stop'",
-  "Set-Location 'C:\\code\\Tarvis'",
-  "git pull --ff-only origin main",
-  "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
-  DEVELOPMENT_RESTART_PS1
-].join("\\n");
+const DEVELOPMENT_ALL_PS1 =
+  "$ErrorActionPreference = 'Stop'; Set-Location 'C:\\code\\Tarvis'; git pull --ff-only origin main; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; " +
+  DEVELOPMENT_RESTART_PS1;
 
 const DEVELOPMENT_ALL_COMMAND =
   "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
@@ -693,15 +682,11 @@ app.post(
     const action = String(req.body?.action || "").trim().toLowerCase();
 
     if (!DEVELOPMENT_ACTIONS.has(action)) {
-      return res.status(400).json({
-        error: "Unsupported development action."
-      });
+      return res.status(400).json({ error: "Unsupported development action." });
     }
 
     if (!codingWorker.enabled()) {
-      return res.status(503).json({
-        error: "Shadow coding worker is not configured."
-      });
+      return res.status(503).json({ error: "Shadow coding worker is not configured." });
     }
 
     try {
@@ -720,7 +705,7 @@ app.post(
         });
       }
 
-      res.status(success ? 200 : 500).json({
+      return res.status(success ? 200 : 500).json({
         success,
         action,
         command: DEVELOPMENT_COMMANDS[action],
@@ -737,7 +722,7 @@ app.post(
       });
     } catch (error) {
       console.error("[ADMIN DEVELOPMENT]", action, error);
-      res.status(502).json({
+      return res.status(502).json({
         success: false,
         action,
         error: error.message,
