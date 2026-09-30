@@ -959,6 +959,14 @@ const codyLogNavButton = document.getElementById("tarvis-log-nav-button");
 const settingsNavButton = document.getElementById("settings-nav-button");
 const settingsView = document.getElementById("settings-view");
 const ownerDeploymentSection = document.getElementById("owner-deployment-section");
+const ownerDevelopmentSection = document.getElementById("owner-development-section");
+const developmentStatus = document.getElementById("development-status");
+const developmentOutput = document.getElementById("development-output");
+const developmentButtons = [
+  document.getElementById("development-pull-button"),
+  document.getElementById("development-restart-button"),
+  document.getElementById("development-all-button"),
+];
 const deploymentStatus = document.getElementById("deployment-status");
 const deploymentOutput = document.getElementById("deployment-output");
 const deploymentButtons = [
@@ -1457,6 +1465,86 @@ if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => {
   }
 });
 
+function setDevelopmentBusy(busy) {
+  developmentButtons.forEach((button) => {
+    if (button) button.disabled = busy;
+  });
+}
+
+function renderDevelopmentResult(data) {
+  if (!developmentStatus) return;
+
+  const success = data?.success === true;
+  developmentStatus.textContent = success
+    ? (data.message || "Development action completed.")
+    : (data?.error || "Development action failed.");
+
+  if (developmentOutput) {
+    developmentOutput.textContent = [
+      data?.command ? "COMMAND: " + data.command : "",
+      data?.stdout || "",
+      data?.stderr || "",
+    ].filter(Boolean).join("\n\n");
+  }
+}
+
+async function runDevelopmentAction(action) {
+  if (!auth.currentUser || !tarvisPermissions?.owner) return;
+
+  try {
+    setDevelopmentBusy(true);
+    if (developmentStatus) {
+      developmentStatus.textContent =
+        action === "pull" ? "Pulling Tarvis on Shadow..." :
+        action === "restart" ? "Restarting Tarvis on Shadow..." :
+        "Pulling Tarvis and restarting it on Shadow...";
+    }
+    if (developmentOutput) developmentOutput.textContent = "";
+
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/development", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ action })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not run development action.");
+
+    renderDevelopmentResult(data);
+  } catch (error) {
+    console.error("Development action error:", error);
+    if (developmentStatus) {
+      developmentStatus.textContent = "Development action failed: " + error.message;
+    }
+  } finally {
+    setDevelopmentBusy(false);
+  }
+}
+
+if (developmentButtons[0]) {
+  developmentButtons[0].addEventListener("click", () => runDevelopmentAction("pull"));
+}
+
+if (developmentButtons[1]) {
+  developmentButtons[1].addEventListener("click", () => {
+    if (window.confirm("Restart the Tarvis development instance on Shadow now?")) {
+      runDevelopmentAction("restart");
+    }
+  });
+}
+
+if (developmentButtons[2]) {
+  developmentButtons[2].addEventListener("click", () => {
+    if (window.confirm("Pull Tarvis on Shadow and restart the development instance now?")) {
+      runDevelopmentAction("all");
+    }
+  });
+}
+
 async function loadTarvisVersion() {
   const versionElement = document.getElementById("sidebar-version");
   const buildElement = document.getElementById("sidebar-build");
@@ -1541,6 +1629,12 @@ function applyPermissionsToUI() {
   /* OWNER DEPLOYMENT CONTROLS */
   if (ownerDeploymentSection) {
     ownerDeploymentSection.style.display =
+      tarvisPermissions?.owner === true ? "" : "none";
+  }
+
+  /* OWNER DEVELOPMENT CONTROLS */
+  if (ownerDevelopmentSection) {
+    ownerDevelopmentSection.style.display =
       tarvisPermissions?.owner === true ? "" : "none";
   }
 
