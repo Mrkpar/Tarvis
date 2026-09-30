@@ -1273,6 +1273,15 @@ function showChat() {
 
   const messageInput = document.getElementById("message-input");
   if (messageInput) messageInput.focus();
+
+  // The chat view was hidden before this function ran. Scroll only
+  // after it is visible so the browser can calculate the real viewport.
+  requestAnimationFrame(() => {
+    scrollChatToBottom();
+    requestAnimationFrame(() => {
+      scrollChatToBottom();
+    });
+  });
 }
 
 function showCodyLog() {
