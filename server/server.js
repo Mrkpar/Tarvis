@@ -858,9 +858,27 @@ app.get(
 );
 
 app.get("/version", requireAuth, requirePermission("chat"), async (req, res) => {
+  let codyBuild = "unavailable";
+
+  if (codingWorker.enabled()) {
+    try {
+      const result = await codingWorker.runCommand(
+        "git rev-parse --short HEAD",
+        "C:\\code\\Tarvis"
+      );
+      const output = String(result?.stdout || "").trim();
+      if (Number(result?.exitCode ?? 1) === 0 && output) {
+        codyBuild = output.split(/\\r?\\n/)[0].trim();
+      }
+    } catch (error) {
+      console.warn("[VERSION] Cody build lookup failed:", error.message);
+    }
+  }
+
   res.json({
     version: PACKAGE_VERSION,
     build: BUILD_SHA,
+    codyBuild,
   });
 });
 
