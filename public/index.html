@@ -186,7 +186,7 @@
       Tarvis Log
     </button>
 
-    <button id="notes-nav-button" class="nav-button">
+    <button id="notes-nav-button" class="nav-button" style="display:none;">
       <span>&#9998;</span>
       Notes
     </button>
@@ -318,6 +318,43 @@
 
   </section>
 
+  <section id="notes-view" class="notes-view" style="display: none;">
+    <header class="topbar">
+      <div>
+        <div class="page-label">PERSONAL</div>
+        <h1>Notes.</h1>
+      </div>
+    </header>
+
+    <div class="notes-toolbar">
+      <div class="notes-search-wrap">
+        <span class="notes-search-icon">&#128269;</span>
+        <input id="notes-search" class="notes-search" type="search" placeholder="Search notes..." autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="notes-toolbar-actions">
+        <button id="new-note-button" type="button" class="control-button notes-action-button">New Note</button>
+        <button id="save-note-button" type="button" class="control-button notes-action-button">Save</button>
+        <button id="delete-note-button" type="button" class="control-button notes-action-button">Delete</button>
+      </div>
+    </div>
+
+    <div class="notes-workspace">
+      <aside class="notes-list-panel">
+        <div class="notes-panel-label">YOUR NOTES</div>
+        <div id="notes-list" class="notes-list"></div>
+      </aside>
+
+      <section class="notes-editor">
+        <input id="note-title" class="note-title-input" type="text" placeholder="Note title" autocomplete="off" spellcheck="true" />
+        <textarea id="note-content" class="note-content-input" placeholder="Start writing..." spellcheck="true"></textarea>
+        <div class="notes-editor-footer">
+          <span id="note-save-status" class="notes-save-status">Select a note or create a new one.</span>
+          <span id="note-word-count" class="notes-word-count">0 words</span>
+        </div>
+      </section>
+    </div>
+  </section>
+
   <section id="settings-view" class="settings-view" style="display: none;">
     <header class="topbar">
       <div>
@@ -402,7 +439,8 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20260930-3"></script>
+<script src="app.js?v=20261001-1"></script>
+<script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
 
 
