@@ -1565,15 +1565,41 @@ async function getWebBuildVersion() {
     });
 
     if (!response.ok) {
-      return "local";
+      return { build: "local", deployedAt: null };
     }
 
     const data = await response.json();
-    return data.build || "unknown";
+    return {
+      build: data.build || "unknown",
+      deployedAt: data.deployedAt || null
+    };
   } catch (error) {
     console.warn("Web deployment version lookup failed:", error);
-    return "local";
+    return { build: "local", deployedAt: null };
   }
+}
+
+function formatDeploymentTimestamp(timestamp) {
+  if (!timestamp) return null;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString([], {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
+function setVersionHover(element, build, deployedAt, committedAt) {
+  if (!element) return;
+
+  const deploymentText = formatDeploymentTimestamp(deployedAt);
+  const commitText = formatDeploymentTimestamp(committedAt);
+
+  element.title = deploymentText
+    ? "Deployed: " + deploymentText
+    : commitText
+      ? "Deployment time not recorded. Build committed: " + commitText
+      : "Deployment time not recorded.";
 }
 
 async function loadTarvisVersion() {
@@ -1582,7 +1608,9 @@ async function loadTarvisVersion() {
   const codyElement = document.getElementById("sidebar-version-cody");
   if (!berryElement || !webElement || !codyElement) return;
 
-  webElement.textContent = await getWebBuildVersion();
+  const web = await getWebBuildVersion();
+  webElement.textContent = web.build;
+  setVersionHover(webElement, web.build, web.deployedAt, null);
 
   try {
     const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
@@ -1593,10 +1621,25 @@ async function loadTarvisVersion() {
 
     berryElement.textContent = data.build || "unknown";
     codyElement.textContent = data.codyBuild || "unknown";
+
+    setVersionHover(
+      berryElement,
+      data.build,
+      data.berryDeployedAt,
+      data.buildCommittedAt
+    );
+    setVersionHover(
+      codyElement,
+      data.codyBuild,
+      data.codyDeployedAt,
+      data.codyBuildCommittedAt
+    );
   } catch (error) {
     console.warn("Tarvis component version lookup failed:", error);
     berryElement.textContent = "unavailable";
     codyElement.textContent = "unavailable";
+    setVersionHover(berryElement, null, null, null);
+    setVersionHover(codyElement, null, null, null);
   }
 }
 

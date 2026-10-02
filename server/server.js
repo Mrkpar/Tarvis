@@ -733,6 +733,19 @@ app.post(
         });
       }
 
+      if (success) {
+        try {
+          const shadowBuild = String(
+            (await codingWorker.runCommand("git rev-parse --short HEAD", DEVELOPMENT_WORKSPACE))?.stdout || ""
+          ).trim().split(/\r?\n/)[0];
+          if (shadowBuild) {
+            writeDeploymentMetadata("cody", shadowBuild);
+          }
+        } catch (metadataError) {
+          console.warn("[VERSION] Could not record Cody deployment:", metadataError.message);
+        }
+      }
+
       return res.status(success ? 200 : 500).json({
         success,
         action,
@@ -857,6 +870,43 @@ app.get(
   }
 );
 
+const DEPLOYMENT_METADATA_FILE = require("path").join(require("os").homedir(), ".tarvis", "component-deployments.json");
+
+function readDeploymentMetadata() {
+  try {
+    if (!require("fs").existsSync(DEPLOYMENT_METADATA_FILE)) return {};
+    return JSON.parse(require("fs").readFileSync(DEPLOYMENT_METADATA_FILE, "utf8"));
+  } catch (error) {
+    console.warn("[VERSION] Deployment metadata lookup failed:", error.message);
+    return {};
+  }
+}
+
+function writeDeploymentMetadata(component, build, deployedAt = new Date().toISOString()) {
+  try {
+    const fs = require("fs");
+    const path = require("path");
+    const dir = path.dirname(DEPLOYMENT_METADATA_FILE);
+    fs.mkdirSync(dir, { recursive: true });
+    const metadata = readDeploymentMetadata();
+    metadata[component] = { build, deployedAt };
+    fs.writeFileSync(DEPLOYMENT_METADATA_FILE, JSON.stringify(metadata, null, 2) + "\n", "utf8");
+  } catch (error) {
+    console.warn("[VERSION] Could not write deployment metadata:", error.message);
+  }
+}
+
+function getLocalBuildCommittedAt() {
+  try {
+    return require("child_process")
+      .execFileSync("git", ["show", "-s", "--format=%cI", "HEAD"], { cwd: require("path").resolve(__dirname, "..") })
+      .toString()
+      .trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 app.get("/version", requireAuth, async (req, res) => {
   let codyBuild = "unavailable";
 
@@ -875,10 +925,33 @@ app.get("/version", requireAuth, async (req, res) => {
     }
   }
 
+  const deploymentMetadata = readDeploymentMetadata();
+  let codyBuildCommittedAt = null;
+
+  if (codingWorker.enabled()) {
+    try {
+      const result = await codingWorker.runCommand(
+        "git show -s --format=%cI HEAD",
+        "C:\\code\\Tarvis"
+      );
+      const output = String(result?.stdout || "").trim();
+      if (Number(result?.exitCode ?? 1) === 0 && output) {
+        codyBuildCommittedAt = output.split(/\r?\n/)[0].trim();
+      }
+    } catch (error) {
+      console.warn("[VERSION] Cody commit time lookup failed:", error.message);
+    }
+  }
+
   res.json({
     version: PACKAGE_VERSION,
     build: BUILD_SHA,
     codyBuild,
+    buildCommittedAt: getLocalBuildCommittedAt(),
+    codyBuildCommittedAt,
+    berryDeployedAt: deploymentMetadata.berry?.deployedAt || null,
+    webDeployedAt: deploymentMetadata.web?.deployedAt || null,
+    codyDeployedAt: deploymentMetadata.cody?.deployedAt || null,
   });
 });
 

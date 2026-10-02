@@ -76,6 +76,21 @@ function assertCleanWorkingTree() {
 }
 
 const DEPLOYMENT_VERSION_FILE = path.join(ROOT, "public", "deployment-version.json");
+const COMPONENT_DEPLOYMENT_FILE = path.join(STATUS_DIR, "component-deployments.json");
+
+function recordComponentDeployment(component, build, deployedAt = new Date().toISOString()) {
+  fs.mkdirSync(STATUS_DIR, { recursive: true });
+  let metadata = {};
+  try {
+    if (fs.existsSync(COMPONENT_DEPLOYMENT_FILE)) {
+      metadata = JSON.parse(fs.readFileSync(COMPONENT_DEPLOYMENT_FILE, "utf8"));
+    }
+  } catch {
+    metadata = {};
+  }
+  metadata[component] = { build, deployedAt };
+  fs.writeFileSync(COMPONENT_DEPLOYMENT_FILE, JSON.stringify(metadata, null, 2) + "\n", "utf8");
+}
 
 function writeDeploymentVersion() {
   const build = shortSha();
@@ -123,7 +138,7 @@ async function deployHosting() {
   const build = writeDeploymentVersion();
 
   try {
-    return await run("firebase", [
+    const result = await run("firebase", [
     "deploy",
     "--only",
     "hosting",
@@ -138,15 +153,19 @@ async function deployHosting() {
         GOOGLE_APPLICATION_CREDENTIALS: CREDENTIALS,
       },
     });
+    recordComponentDeployment("web", build);
+    return result;
   } finally {
     removeDeploymentVersionFile();
   }
 }
 
 async function restart() {
-  return run("sudo", ["-n", "/usr/bin/systemctl", "restart", SERVICE, "--no-block"], {
+  const result = await run("sudo", ["-n", "/usr/bin/systemctl", "restart", SERVICE, "--no-block"], {
     timeout: 30 * 1000,
   });
+  recordComponentDeployment("berry", shortSha());
+  return result;
 }
 
 async function main() {

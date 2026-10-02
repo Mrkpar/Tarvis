@@ -1362,9 +1362,19 @@ main {
   letter-spacing: 0.08em;
 }
 
+.sidebar-version > div {
+  display: block;
+  position: relative;
+  cursor: help;
+}
+
 .sidebar-version span {
   display: block;
   color: var(--text-muted);
+}
+
+.sidebar-version > div:hover span:last-child {
+  color: var(--text);
 }
 
 @media (max-width: 600px) {
