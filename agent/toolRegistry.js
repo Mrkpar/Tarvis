@@ -12,6 +12,7 @@ const {
 } = require("./tools/laptopWorker");
 const { runCommand } = require("./tools/terminal");
 const { getGardenStatus, controlGardenLights } = require("./tools/shelly");
+const { getEveStatus, controlEveLights } = require("./tools/eve");
 
 const fs = require("fs");
 const { listWorkspaces, resolveWorkspacePath } = require("./tools/workspace");
@@ -215,6 +216,22 @@ return codingWorker.enabled()
       "Control the garden lights through the local Shelly Plug S. Use action on, off, or toggle. The tool verifies the resulting state.",
     execute: async ({ action }) => {
       return controlGardenLights(action);
+    },
+  },
+
+  eve_status: {
+    description:
+      "Get the current ON/OFF state of Eve, the SONOFF MINIR4 eWeLink lights. Eve is the user's name for this eWeLink light device.",
+    execute: async () => {
+      return getEveStatus();
+    },
+  },
+
+  eve_control: {
+    description:
+      "Control Eve, the SONOFF MINIR4 eWeLink lights. Use action on or off. Eve is a real home device and this performs the requested physical action.",
+    execute: async ({ action }) => {
+      return controlEveLights(action);
     },
   },
 };
