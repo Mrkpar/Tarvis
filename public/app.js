@@ -463,6 +463,48 @@ const partialGateButton =
 const gateStatus =
   document.getElementById("gate-status");
 
+const gateAutoCloseModal = document.getElementById("gate-auto-close-modal");
+const gateAutoCloseYes = document.getElementById("gate-auto-close-yes");
+const gateAutoCloseNo = document.getElementById("gate-auto-close-no");
+const tarvisToast = document.getElementById("tarvis-toast");
+let gateAutoCloseResolver = null;
+let tarvisToastTimer = null;
+
+function showTarvisToast(message, duration = 3500) {
+  if (!tarvisToast) return;
+  tarvisToast.textContent = message;
+  tarvisToast.classList.add("is-visible");
+  if (tarvisToastTimer) clearTimeout(tarvisToastTimer);
+  tarvisToastTimer = setTimeout(() => {
+    tarvisToast.classList.remove("is-visible");
+  }, duration);
+}
+
+function closeGateAutoClosePrompt(answer) {
+  if (gateAutoCloseModal) gateAutoCloseModal.style.display = "none";
+  const resolver = gateAutoCloseResolver;
+  gateAutoCloseResolver = null;
+  if (resolver) resolver(answer);
+}
+
+function showGateAutoClosePrompt() {
+  return new Promise((resolve) => {
+    gateAutoCloseResolver = resolve;
+    if (!gateAutoCloseModal) {
+      resolve(false);
+      return;
+    }
+    gateAutoCloseModal.style.display = "flex";
+    gateAutoCloseYes?.focus();
+  });
+}
+
+gateAutoCloseYes?.addEventListener("click", () => closeGateAutoClosePrompt(true));
+gateAutoCloseNo?.addEventListener("click", () => closeGateAutoClosePrompt(false));
+gateAutoCloseModal?.addEventListener("click", (event) => {
+  if (event.target === gateAutoCloseModal) closeGateAutoClosePrompt(false);
+});
+
 let gateCommandTimeout = null;
 let gateCommandUnsubscribe = null;
 
@@ -542,6 +584,47 @@ async function sendGateCommand(action) {
     }
 
     const commandId = data.commandId;
+
+    if (action === "open") {
+      const closeAfterThreeMinutes = await showGateAutoClosePrompt();
+
+      showTarvisToast(
+        closeAfterThreeMinutes
+          ? "Gate opening! It will close automatically in 3 minutes."
+          : "Gate opening!"
+      );
+
+      if (closeAfterThreeMinutes) {
+        try {
+          const scheduleResponse = await fetch(
+            `${API_BASE_URL}/remote/gate/auto-close`,
+            {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ delaySeconds: 180 })
+            }
+          );
+
+          const scheduleData = await scheduleResponse.json();
+
+          if (!scheduleResponse.ok || !scheduleData.success) {
+            throw new Error(scheduleData.error || "Could not schedule automatic gate closing.");
+          }
+
+          showTarvisToast("Gate opening! Automatic closing is scheduled for 3 minutes.", 4500);
+        } catch (scheduleError) {
+          console.error("Gate auto-close scheduling error:", scheduleError);
+          showTarvisToast("Gate opening! Automatic closing could not be scheduled.", 5000);
+        }
+      }
+    } else if (action === "close") {
+      showTarvisToast("Gate closing!");
+    } else {
+      showTarvisToast("Gate opening!");
+    }
 
     gateStatus.textContent =
       action === "open"
@@ -817,7 +900,81 @@ async function updateLightStatus() {
   }
 }
 
-const lightButtons = document.querySelectorAll(".light-button");
+const lightButtons = document.querySelectorAll(".light-button:not(.eve-button)");
+const eveButtons = document.querySelectorAll(".eve-button");
+const eveStatus = document.getElementById("eve-status");
+const eveStatusText = document.getElementById("eve-status-text");
+const dashboardEveStatus = document.getElementById("dashboard-eve-status");
+
+function renderEveStatus(isOn) {
+  if (eveStatus && eveStatusText) {
+    eveStatus.classList.remove("is-on", "is-off");
+    if (isOn === true) {
+      eveStatus.classList.add("is-on");
+      eveStatusText.textContent = "ON";
+    } else if (isOn === false) {
+      eveStatus.classList.add("is-off");
+      eveStatusText.textContent = "OFF";
+    } else {
+      eveStatusText.textContent = "Unavailable";
+    }
+  }
+
+  if (dashboardEveStatus) {
+    renderDashboardStatus(
+      dashboardEveStatus,
+      isOn === true ? "ON" : isOn === false ? "OFF" : "Unavailable",
+      isOn === true ? "is-on" : isOn === false ? "is-off" : "is-unavailable"
+    );
+  }
+}
+
+async function updateEveStatus() {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    const response = await fetch(API_BASE_URL + "/remote/eve/status", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + idToken }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read Eve status.");
+    renderEveStatus(data.isOn);
+  } catch (error) {
+    console.debug("Eve status unavailable:", error.message);
+    renderEveStatus(null);
+  }
+}
+
+async function sendEveCommand(action) {
+  try {
+    const user = auth.currentUser;
+    if (!user) throw new Error("Not signed in.");
+    const idToken = await user.getIdToken();
+    const endpoint = action === "on"
+      ? API_BASE_URL + "/remote/eve/on"
+      : API_BASE_URL + "/remote/eve/off";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + idToken }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Eve command failed.");
+    renderEveStatus(action === "on");
+  } catch (error) {
+    console.error("Eve command error:", error);
+    if (eveStatusText) eveStatusText.textContent = error.message || "Unavailable";
+  }
+}
+
+eveButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.action;
+    if (action === "on" || action === "off") sendEveCommand(action);
+  });
+});
+
 
 async function sendLightCommand(command) {
 
@@ -1705,6 +1862,12 @@ function applyPermissionsToUI() {
       hasPermission("lights") ? "" : "none";
   });
 
+  /* EVE */
+  eveButtons.forEach((button) => {
+    button.style.display =
+      hasPermission("lights") ? "" : "none";
+  });
+
   /* OWNER DEPLOYMENT CONTROLS */
   if (ownerDeploymentSection) {
     ownerDeploymentSection.style.display =
@@ -1740,6 +1903,7 @@ auth.onAuthStateChanged(async (user) => {
   if (user) {
     updateDashboardGateStatus();
     updateLightStatus();
+    updateEveStatus();
     updateShadowAwakeStatus();
     updateTarvisStatus();
     setInterval(updateTarvisStatus, 5000);
@@ -1784,7 +1948,8 @@ auth.onAuthStateChanged(async (user) => {
 async function updateDashboardStatuses() {
   await Promise.allSettled([
     updateDashboardGateStatus(),
-    updateLightStatus()
+    updateLightStatus(),
+    updateEveStatus()
   ]);
 }
 
