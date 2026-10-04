@@ -1,6 +1,7 @@
 ﻿const express = require("express");
 const { execFileSync } = require("child_process");
 const { controlGardenLights } = require("../agent/tools/shelly");
+const { getEveStatus, controlEveLights } = require("../agent/tools/eve");
 const { db } = require("./firebaseAdmin");
 const {
   loadConversation,
@@ -40,6 +41,154 @@ const {
 const codingWorker = require("../agent/tools/codingWorker");
 const app = express();
 const PORT = 3000;
+
+let gateAutoCloseTimer = null;
+
+function getBudapestDateParts(date = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Budapest",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .formatToParts(date)
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value])
+  );
+
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+  };
+}
+
+function getBudapestSunsetUtc(date = new Date()) {
+  const { year, month, day } = getBudapestDateParts(date);
+  const currentDate = Date.UTC(year, month - 1, day);
+  const startOfYear = Date.UTC(year, 0, 1);
+  const dayOfYear = Math.floor((currentDate - startOfYear) / 86400000) + 1;
+  const leap = new Date(Date.UTC(year, 1, 29)).getUTCDate() === 29;
+  const daysInYear = leap ? 366 : 365;
+  const gamma = (2 * Math.PI / daysInYear) * (dayOfYear - 1);
+
+  const eqtime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(gamma) -
+      0.032077 * Math.sin(gamma) -
+      0.014615 * Math.cos(2 * gamma) -
+      0.040849 * Math.sin(2 * gamma));
+
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(gamma) +
+    0.070257 * Math.sin(gamma) -
+    0.006758 * Math.cos(2 * gamma) +
+    0.000907 * Math.sin(2 * gamma) -
+    0.002697 * Math.cos(3 * gamma) +
+    0.00148 * Math.sin(3 * gamma);
+
+  const latitude = 47.4979 * Math.PI / 180;
+  const longitude = 19.0402;
+  const zenith = 90.833 * Math.PI / 180;
+  const cosHourAngle =
+    (Math.cos(zenith) / (Math.cos(latitude) * Math.cos(decl))) -
+    Math.tan(latitude) * Math.tan(decl);
+
+  if (cosHourAngle <= -1) {
+    return new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
+  }
+
+  if (cosHourAngle >= 1) {
+    return new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+  }
+
+  const hourAngle = Math.acos(cosHourAngle);
+  const sunsetMinutes =
+    720 - 4 * (longitude - (hourAngle * 180 / Math.PI)) - eqtime;
+
+  return new Date(Date.UTC(year, month - 1, day) + sunsetMinutes * 60000);
+}
+
+function isDarkInBudapest(date = new Date()) {
+  const sunset = getBudapestSunsetUtc(date);
+  return {
+    dark: date >= sunset,
+    sunsetAt: sunset.toISOString(),
+  };
+}
+
+async function maybeTurnOnEveIfDark() {
+  const sunlight = isDarkInBudapest();
+
+  if (!sunlight.dark) {
+    return {
+      checked: true,
+      dark: false,
+      sunsetAt: sunlight.sunsetAt,
+      turnedOn: false,
+    };
+  }
+
+  try {
+    await controlEveLights("on");
+    return {
+      checked: true,
+      dark: true,
+      sunsetAt: sunlight.sunsetAt,
+      turnedOn: true,
+    };
+  } catch (error) {
+    console.warn("[EVE AUTO GATE LIGHTS]", error.message);
+    return {
+      checked: true,
+      dark: true,
+      sunsetAt: sunlight.sunsetAt,
+      turnedOn: false,
+      error: error.message,
+    };
+  }
+}
+
+function clearScheduledGateAutoClose() {
+  if (gateAutoCloseTimer) {
+    clearTimeout(gateAutoCloseTimer);
+    gateAutoCloseTimer = null;
+  }
+}
+
+function scheduleGateAutoClose(delaySeconds, createdBy) {
+  clearScheduledGateAutoClose();
+
+  const delayMs = Math.max(1, Number(delaySeconds || 180)) * 1000;
+
+  gateAutoCloseTimer = setTimeout(async () => {
+    gateAutoCloseTimer = null;
+
+    try {
+      await db.collection("commands").add({
+        action: "gate",
+        status: "pending",
+        createdBy: createdBy || "system",
+        source: "gate_auto_close",
+        createdAt:
+          require("firebase-admin/firestore")
+            .FieldValue.serverTimestamp(),
+      });
+
+      console.log("[GATE AUTO CLOSE] Close command queued.");
+    } catch (error) {
+      console.error("[GATE AUTO CLOSE] Failed:", error);
+    }
+  }, delayMs);
+
+  return {
+    scheduled: true,
+    delaySeconds: Math.round(delayMs / 1000),
+  };
+}
 const PACKAGE_VERSION = require("../package.json").version;
 
 function getBuildSha() {
@@ -533,12 +682,15 @@ app.get(
 
 /* ===== REMOTE GATE API ===== */
 
-async function createGateCommand(req, res, action) {
+async function createGateCommand(req, res, action, intent = null) {
   try {
     const user = req.user;
 
+    clearScheduledGateAutoClose();
+
     const docRef = await db.collection("commands").add({
       action,
+      intent,
       status: "pending",
       createdBy: user.uid,
       createdAt:
@@ -546,10 +698,18 @@ async function createGateCommand(req, res, action) {
           .FieldValue.serverTimestamp(),
     });
 
+    let eveAuto = null;
+
+    if (intent === "open") {
+      eveAuto = await maybeTurnOnEveIfDark();
+    }
+
     res.json({
       success: true,
       action,
+      intent,
       commandId: docRef.id,
+      eveAuto,
     });
   } catch (error) {
     console.error(
@@ -569,7 +729,36 @@ app.post(
   requireAuth,
   requirePermission("gate"),
   async (req, res) => {
-    await createGateCommand(req, res, "gate");
+    await createGateCommand(req, res, "gate", "open");
+  }
+);
+
+app.post(
+  "/remote/gate/auto-close",
+  requireAuth,
+  requirePermission("gate"),
+  async (req, res) => {
+    try {
+      const delaySeconds = Number(req.body?.delaySeconds || 180);
+
+      if (!Number.isFinite(delaySeconds) || delaySeconds < 1 || delaySeconds > 3600) {
+        return res.status(400).json({
+          success: false,
+          error: "Auto-close delay must be between 1 and 3600 seconds.",
+        });
+      }
+
+      res.json({
+        success: true,
+        ...scheduleGateAutoClose(delaySeconds, req.user.uid),
+      });
+    } catch (error) {
+      console.error("[REMOTE GATE AUTO CLOSE]", error);
+      res.status(500).json({
+        success: false,
+        error: error.message,
+      });
+    }
   }
 );
 
@@ -578,7 +767,49 @@ app.post(
   requireAuth,
   requirePermission("gate"),
   async (req, res) => {
-    await createGateCommand(req, res, "partial");
+    await createGateCommand(req, res, "partial", "partial");
+  }
+);
+
+app.post(
+  "/remote/eve/status",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      res.json(await getEveStatus());
+    } catch (error) {
+      console.error("[REMOTE EVE STATUS]", error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
+
+app.post(
+  "/remote/eve/on",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      res.json(await controlEveLights("on"));
+    } catch (error) {
+      console.error("[REMOTE EVE ON]", error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+);
+
+app.post(
+  "/remote/eve/off",
+  requireAuth,
+  requirePermission("lights"),
+  async (req, res) => {
+    try {
+      res.json(await controlEveLights("off"));
+    } catch (error) {
+      console.error("[REMOTE EVE OFF]", error);
+      res.status(500).json({ error: error.message });
+    }
   }
 );
 
