@@ -3608,3 +3608,116 @@ Fixed desktop application viewport
     font-size: 11px;
   }
 }
+
+
+/* ===== EVE / GATE NOTIFICATIONS ===== */
+
+.eve-button {
+  flex: 1;
+}
+
+.light-status.is-on {
+  color: var(--blue-bright);
+}
+
+.light-status.is-off {
+  color: var(--text-dim);
+}
+
+.gate-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 10, 14, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.gate-modal {
+  width: min(430px, 100%);
+  padding: 28px;
+  border: 1px solid var(--border-bright);
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(13, 40, 51, 0.98),
+      rgba(7, 22, 29, 0.99)
+    );
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.5);
+}
+
+.gate-modal-label {
+  margin-bottom: 8px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--blue-dim);
+}
+
+.gate-modal h2 {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.gate-modal p {
+  margin-top: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.gate-modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.gate-modal-button {
+  justify-content: center;
+  margin: 0;
+}
+
+.gate-modal-primary {
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+
+.tarvis-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 10001;
+  min-width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  padding: 14px 18px;
+  border: 1px solid var(--border-bright);
+  border-radius: 10px;
+  background: rgba(9, 27, 35, 0.97);
+  color: var(--text);
+  font-size: 13px;
+  text-align: center;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 14px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.tarvis-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 600px) {
+  .gate-modal-actions {
+    flex-direction: column;
+  }
+
+  .tarvis-toast {
+    bottom: 16px;
+  }
+}
