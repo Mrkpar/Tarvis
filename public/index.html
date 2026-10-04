@@ -168,6 +168,27 @@
       <span id="tarvis-status-text">offline</span>
     </div>
   </div>
+
+  <div class="sidebar-section" id="eve-section">
+    <div class="section-label">EVE</div>
+
+    <div class="light-controls">
+      <button class="control-button light-button eve-button" data-action="on">
+        <span class="control-icon">&#9728;</span>
+        <span>ON</span>
+      </button>
+
+      <button class="control-button light-button eve-button" data-action="off">
+        <span class="control-icon">&#9675;</span>
+        <span>OFF</span>
+      </button>
+    </div>
+
+    <div id="eve-status" class="light-status">
+      <span class="status-dot"></span>
+      <span id="eve-status-text">Checking...</span>
+    </div>
+  </div>
 </div>
 
   <nav class="sidebar-nav">
@@ -250,9 +271,32 @@
         </div>
       </div>
 
+      <div class="dashboard-card">
+        <div class="card-label">EVE</div>
+        <div class="card-title">Lights</div>
+        <div class="card-status" id="dashboard-eve-status">
+          <span class="status-dot"></span>
+          Checking...
+        </div>
+      </div>
+
     </div>
 
   </section>
+
+  <div id="gate-auto-close-modal" class="gate-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="gate-auto-close-title">
+    <div class="gate-modal">
+      <div class="gate-modal-label">GATE</div>
+      <h2 id="gate-auto-close-title">Close the gate after 3 minutes?</h2>
+      <p>The gate is opening. Tarvis can close it automatically in 3 minutes.</p>
+      <div class="gate-modal-actions">
+        <button id="gate-auto-close-yes" type="button" class="control-button gate-modal-button gate-modal-primary">YES</button>
+        <button id="gate-auto-close-no" type="button" class="control-button gate-modal-button">NO</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tarvis-toast" class="tarvis-toast" aria-live="polite" aria-atomic="true"></div>
 
 
   <section id="chat-view" class="chat-view" style="display: none;">
@@ -439,7 +483,7 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20261001-1"></script>
+<script src="app.js?v=20261004-1"></script>
 <script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
 
