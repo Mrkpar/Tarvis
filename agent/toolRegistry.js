@@ -394,6 +394,15 @@ case "shelly_garden_control":
     },
   };
 
+case "eve_control":
+  return {
+    action: {
+      type: "string",
+      enum: ["on", "off"],
+      description: "Desired Eve light action: on or off.",
+    },
+  };
+
 case "laptop_list_directory":
   return {
     path: {
@@ -423,6 +432,7 @@ case "laptop_search_files":
   };
 
 case "shelly_garden_control":
+case "eve_control":
   return ["action"];
 
 case "laptop_edit_file":
