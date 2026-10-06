@@ -6,6 +6,8 @@ const PROFILE_DIR =
   require("path").join(process.cwd(), "data", "brev-browser");
 const CDP_URL = process.env.TARVIS_BREV_CDP_URL || "";
 
+const MAX_PROMPT_LENGTH = 400;
+
 async function openContext() {
   if (CDP_URL) {
     const browser = await chromium.connectOverCDP(CDP_URL);
@@ -50,6 +52,103 @@ async function closeSession(session) {
     await session.browser.close();
   } else {
     await session.context.close();
+  }
+}
+
+function validatePrompt(prompt) {
+  if (typeof prompt !== "string" || !prompt.trim()) {
+    throw new Error("Brev prompt must be a non-empty string.");
+  }
+
+  const normalized = prompt.trim();
+
+  if (normalized.length > MAX_PROMPT_LENGTH) {
+    throw new Error(
+      `Brev prompt is ${normalized.length} characters. Maximum allowed is ${MAX_PROMPT_LENGTH}.`
+    );
+  }
+
+  return normalized;
+}
+
+async function ensureGeneratorPage(page) {
+  if (!page.url().startsWith("https://brev.ai/app")) {
+    const createButton = page.getByRole("button", {
+      name: "Create Your Music Now",
+    });
+
+    if (await createButton.count()) {
+      await createButton.first().click();
+      await page.waitForTimeout(2500);
+    } else {
+      await page.goto("https://brev.ai/app", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
+      await page.waitForTimeout(2500);
+    }
+  }
+
+  await page.locator("textarea").first().waitFor({ state: "visible", timeout: 30000 });
+}
+
+async function setSwitch(page, id, desired) {
+  const control = page.locator(`#${id}`);
+
+  if (!(await control.count())) {
+    throw new Error(`Brev control #${id} was not found.`);
+  }
+
+  const current = (await control.getAttribute("aria-checked")) === "true";
+
+  if (current !== desired) {
+    await control.click();
+    await page.waitForTimeout(250);
+  }
+
+  const after = (await control.getAttribute("aria-checked")) === "true";
+
+  if (after !== desired) {
+    throw new Error(`Could not set Brev control #${id} to ${desired}.`);
+  }
+}
+
+async function generateMusic({ prompt, instrumental = true, private: isPrivate = true } = {}) {
+  const normalizedPrompt = validatePrompt(prompt);
+  const session = await openBrev();
+
+  try {
+    const { page } = session;
+
+    await ensureGeneratorPage(page);
+
+    const textarea = page.locator("textarea").first();
+    await textarea.fill(normalizedPrompt);
+
+    await setSwitch(page, "instrumental", Boolean(instrumental));
+    await setSwitch(page, "private", Boolean(isPrivate));
+
+    const generateButton = page.getByRole("button", { name: "Generate Music" });
+
+    if (!(await generateButton.count())) {
+      throw new Error("Brev Generate Music button was not found.");
+    }
+
+    await generateButton.first().click();
+
+    return {
+      success: true,
+      submitted: true,
+      prompt: normalizedPrompt,
+      promptLength: normalizedPrompt.length,
+      instrumental: Boolean(instrumental),
+      private: Boolean(isPrivate),
+      message:
+        "Prompt submitted to Brev.ai. Brev normally creates two songs from one generation. The session remains open until the generation request has been submitted.",
+      url: page.url(),
+    };
+  } finally {
+    await closeSession(session);
   }
 }
 
@@ -126,4 +225,6 @@ async function prepareSession() {
 module.exports = {
   inspect,
   prepareSession,
+  generateMusic,
+  MAX_PROMPT_LENGTH,
 };
