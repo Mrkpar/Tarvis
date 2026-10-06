@@ -21,7 +21,7 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
-const { prepareSession: prepareBrevSession, inspect: inspectBrev, generateMusic: generateBrevMusic } = require("./tools/brev");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev, generateMusic: generateBrevMusic } = require("./tools/brev");\nconst { createMusicPlan } = require("./tools/musicDirector");
 
 const tools = {
   repo_map: {
@@ -247,6 +247,13 @@ return codingWorker.enabled()
       generateBrevMusic({ prompt, instrumental, private: isPrivate }),
   },
 
+  music_plan: {
+    description:
+      "Turn one user music request into a coherent playlist plan. Produces exactly the number of Brev prompts needed for the requested duration, normally using two songs per Brev generation. Every prompt is validated at 400 characters or fewer and intentionally varied to reduce repetitive songs. This only plans prompts; it does not generate music or spend Brev credits.",
+    execute: async ({ request, durationMinutes, trackMinutes }) =>
+      createMusicPlan({ request, durationMinutes, trackMinutes }),
+  },
+
   eve_control: {
     description:
       "Control Eve, the SONOFF MINIR4 eWeLink lights. Use action on or off. Eve is a real home device and this performs the requested physical action.",
@@ -432,6 +439,22 @@ case "brev_generate":
     private: {
       type: "boolean",
       description: "Whether the Brev private switch should be enabled.",
+    },
+  };
+
+case "music_plan":
+  return {
+    request: {
+      type: "string",
+      description: "The user's natural-language music request.",
+    },
+    durationMinutes: {
+      type: "integer",
+      description: "Optional target playlist duration in minutes. Defaults to 60.",
+    },
+    trackMinutes: {
+      type: "number",
+      description: "Optional expected average track length in minutes. Defaults to 3.",
     },
   };
 
