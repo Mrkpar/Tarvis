@@ -21,7 +21,7 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
-const { prepareSession: prepareBrevSession, inspect: inspectBrev } = require("./tools/brev");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev, generateMusic: generateBrevMusic } = require("./tools/brev");
 
 const tools = {
   repo_map: {
@@ -240,6 +240,13 @@ return codingWorker.enabled()
     execute: async () => inspectBrev(),
   },
 
+  brev_generate: {
+    description:
+      "Generate music in the authenticated Brev.ai account. The prompt MUST be 400 characters or fewer. One generation normally produces two distinct songs. This performs a real paid-account generation and should only be used when the user has requested music generation.",
+    execute: async ({ prompt, instrumental = true, private: isPrivate = true }) =>
+      generateBrevMusic({ prompt, instrumental, private: isPrivate }),
+  },
+
   eve_control: {
     description:
       "Control Eve, the SONOFF MINIR4 eWeLink lights. Use action on or off. Eve is a real home device and this performs the requested physical action.",
@@ -410,6 +417,23 @@ case "shelly_garden_control":
 case "brev_prepare_session":
 case "brev_inspect":
   return {};
+
+case "brev_generate":
+  return {
+    prompt: {
+      type: "string",
+      description: "Music description sent to Brev.ai. Maximum 400 characters.",
+      maxLength: 400,
+    },
+    instrumental: {
+      type: "boolean",
+      description: "Whether the Brev instrumental switch should be enabled.",
+    },
+    private: {
+      type: "boolean",
+      description: "Whether the Brev private switch should be enabled.",
+    },
+  };
 
 case "eve_control":
   return {
