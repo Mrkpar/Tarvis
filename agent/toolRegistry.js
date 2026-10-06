@@ -21,6 +21,7 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev } = require("./tools/brev");
 
 const tools = {
   repo_map: {
@@ -227,6 +228,18 @@ return codingWorker.enabled()
     },
   },
 
+  brev_prepare_session: {
+    description:
+      "Open a persistent Brev.ai browser session on Shadow. Use this for first-time Brev authentication; the user logs in manually once and the saved browser profile is reused for future music jobs.",
+    execute: async () => prepareBrevSession(),
+  },
+
+  brev_inspect: {
+    description:
+      "Inspect the currently available Brev.ai page controls and visible text. Use this to discover the current Brev UI before implementing or running generation automation.",
+    execute: async () => inspectBrev(),
+  },
+
   eve_control: {
     description:
       "Control Eve, the SONOFF MINIR4 eWeLink lights. Use action on or off. Eve is a real home device and this performs the requested physical action.",
@@ -393,6 +406,10 @@ case "shelly_garden_control":
         "Desired garden-light action: on, off, or toggle.",
     },
   };
+
+case "brev_prepare_session":
+case "brev_inspect":
+  return {};
 
 case "eve_control":
   return {
