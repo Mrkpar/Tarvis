@@ -473,7 +473,40 @@ async function downloadSongs() {
 
     const songsToSelect = Math.min(2, songCount);
     for (let i = 0; i < songsToSelect; i += 1) {
-      await songs.nth(i).click();
+      const song = songs.nth(i);
+      const selectionControl = song.locator(
+        "div.w-5.h-5.rounded-full.border"
+      ).first();
+
+      if (await selectionControl.count()) {
+        await selectionControl.click();
+      } else {
+        await song.evaluate((el) => {
+          const control = [...el.querySelectorAll("div")].find((child) => {
+            const classes = child.className;
+            return (
+              typeof classes === "string" &&
+              classes.includes("w-5") &&
+              classes.includes("h-5") &&
+              classes.includes("rounded-full") &&
+              classes.includes("border")
+            );
+          });
+
+          if (!control) {
+            throw new Error("Brev song selection control was not found.");
+          }
+
+          control.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              view: window,
+            })
+          );
+        });
+      }
+
       await page.waitForTimeout(250);
     }
 
