@@ -8,20 +8,121 @@ const CDP_URL = process.env.TARVIS_BREV_CDP_URL || "";
 
 const MAX_PROMPT_LENGTH = 400;
 
-async function openContext() {
+async function isCdpReady(url) {
+  try {
+    const response = await fetch(url);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+function getEdgePath() {
+  const path = require("path");
+  const fs = require("fs");
+
+  const candidates = [
+    process.env.TARVIS_BREV_EDGE_PATH,
+    process.env.ProgramFiles &&
+      path.join(
+        process.env.ProgramFiles,
+        "Microsoft",
+        "Edge",
+        "Application",
+        "msedge.exe"
+      ),
+    process.env["ProgramFiles(x86)"] &&
+      path.join(
+        process.env["ProgramFiles(x86)"],
+        "Microsoft",
+        "Edge",
+        "Application",
+        "msedge.exe"
+      ),
+  ].filter(Boolean);
+
+  const edgePath = candidates.find((candidate) => fs.existsSync(candidate));
+
+  if (!edgePath) {
+    throw new Error(
+      "Microsoft Edge was not found. Set TARVIS_BREV_EDGE_PATH to the msedge.exe path."
+    );
+  }
+
+  return edgePath;
+}
+
+async function ensureCdpBrowser() {
+  const cdpUrl = CDP_URL || "http://127.0.0.1:9222";
+
+  if (await isCdpReady(cdpUrl)) {
+    return cdpUrl;
+  }
+
   if (CDP_URL) {
-    const browser = await chromium.connectOverCDP(CDP_URL);
+    throw new Error(
+      `Brev CDP is configured at ${CDP_URL}, but no browser is listening there.`
+    );
+  }
+
+  const path = require("path");
+  const { spawn } = require("child_process");
+  const edgePath = getEdgePath();
+  const edgeProfile =
+    process.env.TARVIS_BREV_EDGE_USER_DATA_DIR ||
+    path.join(
+      process.env.LOCALAPPDATA || require("os").homedir(),
+      "Tarvis",
+      "BrevEdge"
+    );
+
+  spawn(
+    edgePath,
+    [
+      "--remote-debugging-port=9222",
+      `--user-data-dir=${edgeProfile}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      BREV_URL,
+    ],
+    {
+      detached: true,
+      stdio: "ignore",
+    }
+  ).unref();
+
+  const deadline = Date.now() + 15000;
+
+  while (Date.now() < deadline) {
+    if (await isCdpReady(cdpUrl)) {
+      return cdpUrl;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  throw new Error(
+    "Tarvis started Edge, but CDP did not become available at http://127.0.0.1:9222."
+  );
+}
+
+async function openContext() {
+  const fs = require("fs");
+
+  if (CDP_URL || process.env.TARVIS_BREV_AUTO_START !== "false") {
+    const cdpUrl = await ensureCdpBrowser();
+    const browser = await chromium.connectOverCDP(cdpUrl);
     const context = browser.contexts()[0];
+
     if (!context) {
       await browser.close();
       throw new Error(
         "Connected to Edge, but no browser context is available. Keep the Tarvis Brev Edge window open."
       );
     }
+
     return { context, browser, remote: true };
   }
 
-  const fs = require("fs");
   await fs.promises.mkdir(PROFILE_DIR, { recursive: true });
 
   const context = await chromium.launchPersistentContext(PROFILE_DIR, {
