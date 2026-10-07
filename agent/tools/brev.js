@@ -253,6 +253,36 @@ async function generateMusic({ prompt, instrumental = true, private: isPrivate =
   }
 }
 
+async function getLibrarySongs(page) {
+  return page.evaluate(() => {
+    const visible = (el) => {
+      const style = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return (
+        style.visibility !== "hidden" &&
+        style.display !== "none" &&
+        rect.width > 0 &&
+        rect.height > 0
+      );
+    };
+
+    const compactText = (el) =>
+      (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ");
+
+    return [...document.querySelectorAll("div.relative.w-full.p-2.rounded-lg.group")]
+      .filter(visible)
+      .map((card, index) => {
+        const titleElement = card.querySelector("div[title]");
+        return {
+          index,
+          title: titleElement?.getAttribute("title") || "",
+          text: compactText(card).slice(0, 900),
+        };
+      })
+      .filter((song) => song.title);
+  });
+}
+
 async function inspectLibrary() {
   const session = await openBrev();
   const { page } = session;
@@ -308,6 +338,84 @@ async function inspectLibrary() {
   } finally {
     await closeSession(session);
   }
+}
+
+async function generateAndDownload({
+  prompt,
+  instrumental = true,
+  private: isPrivate = true,
+  waitTimeoutMs = 180000,
+} = {}) {
+  const normalizedPrompt = validatePrompt(prompt);
+  const timeout = Math.max(30000, Math.min(600000, Number(waitTimeoutMs) || 180000));
+
+  const beforeSession = await openBrev();
+  let beforeSongs;
+  try {
+    beforeSongs = await getLibrarySongs(beforeSession.page);
+  } finally {
+    await closeSession(beforeSession);
+  }
+
+  const generation = await generateMusic({
+    prompt: normalizedPrompt,
+    instrumental,
+    private: isPrivate,
+  });
+
+  const deadline = Date.now() + timeout;
+  let afterSongs = [];
+  let newSongs = [];
+
+  while (Date.now() < deadline) {
+    const session = await openBrev();
+    try {
+      afterSongs = await getLibrarySongs(session.page);
+    } finally {
+      await closeSession(session);
+    }
+
+    const beforeCounts = new Map();
+    for (const song of beforeSongs) {
+      const key = song.title + "\n" + song.text;
+      beforeCounts.set(key, (beforeCounts.get(key) || 0) + 1);
+    }
+
+    const remaining = new Map(beforeCounts);
+    newSongs = [];
+    for (const song of afterSongs) {
+      const key = song.title + "\n" + song.text;
+      const count = remaining.get(key) || 0;
+      if (count > 0) {
+        remaining.set(key, count - 1);
+      } else {
+        newSongs.push(song);
+      }
+    }
+
+    if (newSongs.length >= 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+
+  if (newSongs.length < 2) {
+    return {
+      success: false,
+      generated: generation,
+      reason: "Brev generation was submitted, but two new library songs did not appear before the timeout.",
+      beforeSongs,
+      latestSongs: afterSongs,
+      newSongs,
+      waitTimeoutMs: timeout,
+    };
+  }
+
+  const download = await downloadSongs();
+  return {
+    success: Boolean(download.success),
+    generation,
+    generatedSongs: newSongs.slice(0, 2),
+    download,
+  };
 }
 
 async function downloadSongs() {
@@ -632,5 +740,6 @@ module.exports = {
   prepareSession,
   generateMusic,
   downloadSongs,
+  generateAndDownload,
   MAX_PROMPT_LENGTH,
 };
