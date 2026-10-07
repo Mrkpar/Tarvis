@@ -453,10 +453,12 @@ async function downloadSongs() {
       };
     });
 
-    const checkboxes = page.locator('input[type="checkbox"]:visible');
-    const checkboxCount = await checkboxes.count();
+    const songs = page.locator('div.relative.w-full.p-2.rounded-lg.group').filter({
+      has: page.locator('div[title="Signal Over Europa"]')
+    });
+    const songCount = await songs.count();
 
-    if (checkboxCount === 0) {
+    if (songCount === 0) {
       return {
         success: false,
         clicked: true,
@@ -464,19 +466,20 @@ async function downloadSongs() {
         downloadErrors,
         popupOpened: false,
         popupUrl: null,
-        reason: "Download selector opened, but no visible song checkboxes were found.",
+        reason: "Download selector opened, but no selectable song cards were found.",
         selectorState,
       };
     }
 
-    const songsToSelect = Math.min(2, checkboxCount);
+    const songsToSelect = Math.min(2, songCount);
     for (let i = 0; i < songsToSelect; i += 1) {
-      await checkboxes.nth(i).check();
+      await songs.nth(i).click();
+      await page.waitForTimeout(250);
     }
 
-    await page.waitForTimeout(500);
-
-    const selectedText = await page.evaluate(() => (document.body.innerText || "").match(/\d+ songs selected/)?.[0] || "");
+    const selectedText = await page.evaluate(() =>
+      (document.body.innerText || "").match(/\\d+ songs selected/)?.[0] || ""
+    );
 
     const selectorDownload = page.getByRole("button", { name: "Download", exact: true });
     if (!(await selectorDownload.count())) {
@@ -513,7 +516,7 @@ async function downloadSongs() {
             rect.height > 0;
         })
         .map((el) => ({
-          text: (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 300),
+          text: (el.innerText || el.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 300),
           aria: el.getAttribute("aria-label") || "",
           title: el.getAttribute("title") || "",
         }))
