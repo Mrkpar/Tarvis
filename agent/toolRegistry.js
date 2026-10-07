@@ -21,7 +21,7 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
-const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic, downloadSongs: downloadBrevSongs } = require("./tools/brev");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic, downloadSongs: downloadBrevSongs, generateAndDownload: generateBrevAndDownload } = require("./tools/brev");
 const { createMusicPlan } = require("./tools/musicDirector");
 
 const tools = {
@@ -260,6 +260,13 @@ return codingWorker.enabled()
       generateBrevMusic({ prompt, instrumental, private: isPrivate }),
   },
 
+  brev_generate_and_download: {
+    description:
+      "Generate one Brev.ai music pair, wait for the two new songs to appear in the library, and download them to data/brev-downloads. This performs a real Brev generation and should only be used when the user has requested music generation and wants the resulting files.",
+    execute: async ({ prompt, instrumental = true, private: isPrivate = true, waitTimeoutMs = 180000 }) =>
+      generateBrevAndDownload({ prompt, instrumental, private: isPrivate, waitTimeoutMs }),
+  },
+
   music_plan: {
     description:
       "Turn one user music request into a coherent playlist plan. Produces exactly the number of Brev prompts needed for the requested duration, normally using two songs per Brev generation. Every prompt is validated at 400 characters or fewer and intentionally varied to reduce repetitive songs. This only plans prompts; it does not generate music or spend Brev credits.",
@@ -454,6 +461,29 @@ case "brev_generate":
     private: {
       type: "boolean",
       description: "Whether the Brev private switch should be enabled.",
+    },
+  };
+
+case "brev_generate_and_download":
+  return {
+    prompt: {
+      type: "string",
+      description: "Music description sent to Brev.ai. Maximum 400 characters.",
+      maxLength: 400,
+    },
+    instrumental: {
+      type: "boolean",
+      description: "Whether the Brev instrumental switch should be enabled.",
+    },
+    private: {
+      type: "boolean",
+      description: "Whether the Brev private switch should be enabled.",
+    },
+    waitTimeoutMs: {
+      type: "integer",
+      description: "Maximum time to wait for the two generated songs to appear. Defaults to 180000 ms.",
+      minimum: 30000,
+      maximum: 600000,
     },
   };
 
