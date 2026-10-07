@@ -152,6 +152,63 @@ async function generateMusic({ prompt, instrumental = true, private: isPrivate =
   }
 }
 
+async function inspectLibrary() {
+  const session = await openBrev();
+  const { page } = session;
+
+  try {
+    await page.goto("https://brev.ai/app", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await page.waitForTimeout(2500);
+
+    const result = await page.evaluate(() => {
+      const visible = (el) => {
+        const style = window.getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return (
+          style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          rect.width > 0 &&
+          rect.height > 0
+        );
+      };
+
+      const elements = [...document.querySelectorAll("button, a, [role='button']")]
+        .filter(visible)
+        .map((el) => ({
+          tag: el.tagName.toLowerCase(),
+          text: (el.innerText || el.textContent || "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 300),
+          aria: el.getAttribute("aria-label") || "",
+          title: el.getAttribute("title") || "",
+          href: el.getAttribute("href") || "",
+          download: el.getAttribute("download") || "",
+        }))
+        .filter((x) => x.text || x.aria || x.title || x.href || x.download);
+
+      const downloadCandidates = elements.filter((x) =>
+        /download|save/i.test([x.text, x.aria, x.title, x.href, x.download].join(" "))
+      );
+
+      return {
+        url: location.href,
+        title: document.title,
+        bodyText: (document.body.innerText || "").slice(0, 20000),
+        elements,
+        downloadCandidates,
+      };
+    });
+
+    return result;
+  } finally {
+    await closeSession(session);
+  }
+}
+
 async function inspect() {
   const session = await openBrev();
   const { page } = session;
@@ -224,6 +281,7 @@ async function prepareSession() {
 
 module.exports = {
   inspect,
+  inspectLibrary,
   prepareSession,
   generateMusic,
   MAX_PROMPT_LENGTH,
