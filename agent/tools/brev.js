@@ -468,5 +468,6 @@ module.exports = {
   inspectLibrary,
   prepareSession,
   generateMusic,
+  downloadSongs,
   MAX_PROMPT_LENGTH,
 };
