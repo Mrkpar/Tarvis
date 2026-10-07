@@ -453,9 +453,9 @@ async function downloadSongs() {
       };
     });
 
-    const songs = page.locator('div.relative.w-full.p-2.rounded-lg.group').filter({
-      has: page.locator('div[title="Signal Over Europa"]')
-    });
+    const songs = page.locator(
+      'div.relative.w-full.p-2.rounded-lg.group:has(div[title])'
+    );
     const songCount = await songs.count();
 
     if (songCount === 0) {
@@ -472,8 +472,13 @@ async function downloadSongs() {
     }
 
     const songsToSelect = Math.min(2, songCount);
+    const selectedSongs = [];
+
     for (let i = 0; i < songsToSelect; i += 1) {
       const song = songs.nth(i);
+      const titleElement = song.locator("div[title]").first();
+      const title = await titleElement.getAttribute("title");
+
       const selectionControl = song.locator(
         "div.w-5.h-5.rounded-full.border"
       ).first();
@@ -481,37 +486,15 @@ async function downloadSongs() {
       if (await selectionControl.count()) {
         await selectionControl.click();
       } else {
-        await song.evaluate((el) => {
-          const control = [...el.querySelectorAll("div")].find((child) => {
-            const classes = child.className;
-            return (
-              typeof classes === "string" &&
-              classes.includes("w-5") &&
-              classes.includes("h-5") &&
-              classes.includes("rounded-full") &&
-              classes.includes("border")
-            );
-          });
-
-          if (!control) {
-            throw new Error("Brev song selection control was not found.");
-          }
-
-          control.dispatchEvent(
-            new MouseEvent("click", {
-              bubbles: true,
-              cancelable: true,
-              view: window,
-            })
-          );
-        });
+        throw new Error("Brev song selection control was not found.");
       }
 
+      selectedSongs.push(title || "Untitled song");
       await page.waitForTimeout(250);
     }
 
     const selectedText = await page.evaluate(() =>
-      (document.body.innerText || "").match(/\\d+ songs selected/)?.[0] || ""
+      (document.body.innerText || "").match(/\d+ songs selected/)?.[0] || ""
     );
 
     const selectorDownload = page.getByRole("button", { name: "Download", exact: true });
@@ -519,7 +502,7 @@ async function downloadSongs() {
       return {
         success: false,
         clicked: true,
-        selected: songsToSelect,
+        selected: selectedSongs,
         selectedText,
         downloads,
         downloadErrors,
@@ -559,7 +542,8 @@ async function downloadSongs() {
     return {
       success: downloads.length > 0,
       clicked: true,
-      selected: songsToSelect,
+      selected: selectedSongs,
+      selectedCount: songsToSelect,
       selectedText,
       downloads,
       downloadErrors,
