@@ -310,6 +310,89 @@ async function inspectLibrary() {
   }
 }
 
+async function downloadSongs() {
+  const session = await openBrev();
+  const { page } = session;
+
+  try {
+    await page.goto("https://brev.ai/app", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await page.waitForTimeout(2500);
+
+    const downloadButton = page.getByRole("button", { name: "Download Songs" });
+
+    if (!(await downloadButton.count())) {
+      throw new Error("Brev Download Songs button was not found.");
+    }
+
+    const downloadDir = require("path").join(process.cwd(), "data", "brev-downloads");
+    await require("fs").promises.mkdir(downloadDir, { recursive: true });
+
+    const downloads = [];
+    const downloadErrors = [];
+
+    const captureDownload = async (download) => {
+      try {
+        const filename = download.suggestedFilename();
+        const targetPath = require("path").join(downloadDir, filename);
+        await download.saveAs(targetPath);
+        downloads.push({ filename, path: targetPath, url: download.url() });
+      } catch (error) {
+        downloadErrors.push(error.message);
+      }
+    };
+
+    const downloadHandler = (download) => {
+      captureDownload(download);
+    };
+
+    page.on("download", downloadHandler);
+
+    let popup = null;
+    const popupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
+
+    await downloadButton.first().click();
+
+    popup = await popupPromise;
+    await page.waitForTimeout(5000);
+
+    const result = await page.evaluate(() => ({
+      url: location.href,
+      title: document.title,
+      bodyText: (document.body.innerText || "").slice(0, 20000),
+      visibleButtons: [...document.querySelectorAll("button")]
+        .filter((el) => {
+          const style = window.getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return style.visibility !== "hidden" &&
+            style.display !== "none" &&
+            rect.width > 0 &&
+            rect.height > 0;
+        })
+        .map((el) => ({
+          text: (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 300),
+          aria: el.getAttribute("aria-label") || "",
+          title: el.getAttribute("title") || "",
+        }))
+        .filter((x) => x.text || x.aria || x.title),
+    }));
+
+    return {
+      success: downloads.length > 0,
+      clicked: true,
+      downloads,
+      downloadErrors,
+      popupOpened: Boolean(popup),
+      popupUrl: popup ? popup.url() : null,
+      page: result,
+    };
+  } finally {
+    await closeSession(session);
+  }
+}
+
 async function inspect() {
   const session = await openBrev();
   const { page } = session;
