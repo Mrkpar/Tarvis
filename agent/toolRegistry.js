@@ -21,7 +21,8 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
-const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic, downloadSongs: downloadBrevSongs } = require("./tools/brev");\nconst { createMusicPlan } = require("./tools/musicDirector");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic, downloadSongs: downloadBrevSongs } = require("./tools/brev");
+const { createMusicPlan } = require("./tools/musicDirector");
 
 const tools = {
   repo_map: {
