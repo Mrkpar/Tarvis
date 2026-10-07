@@ -390,8 +390,42 @@ async function downloadSongs() {
           };
         });
 
+      const roleCheckboxes = [...document.querySelectorAll('[role="checkbox"]')]
+        .filter(visible)
+        .map((el) => ({
+          text: (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 500),
+          ariaChecked: el.getAttribute("aria-checked") || "",
+          ariaLabel: el.getAttribute("aria-label") || "",
+          outerHTML: el.outerHTML.slice(0, 1200),
+        }));
+
+      const selectedElements = [...document.querySelectorAll('[aria-selected], [data-state], [data-selected]')]
+        .filter(visible)
+        .map((el) => ({
+          tag: el.tagName.toLowerCase(),
+          text: (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 300),
+          ariaSelected: el.getAttribute("aria-selected") || "",
+          dataState: el.getAttribute("data-state") || "",
+          dataSelected: el.getAttribute("data-selected") || "",
+          role: el.getAttribute("role") || "",
+          outerHTML: el.outerHTML.slice(0, 1000),
+        }))
+        .filter((x) => x.text || x.ariaSelected || x.dataState || x.dataSelected);
+
+      const songTextNodes = [...document.querySelectorAll("*")]
+        .filter((el) => visible(el) && (el.innerText || "").trim() === "Signal Over Europa")
+        .slice(0, 5)
+        .map((el) => ({
+          tag: el.tagName.toLowerCase(),
+          className: typeof el.className === "string" ? el.className : "",
+          outerHTML: el.outerHTML.slice(0, 1800),
+        }));
+
       return {
         checkboxes,
+        roleCheckboxes,
+        selectedElements: selectedElements.slice(0, 30),
+        songTextNodes,
         bodyText: (document.body.innerText || "").slice(0, 20000),
       };
     });
