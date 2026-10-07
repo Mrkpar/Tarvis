@@ -354,8 +354,92 @@ async function downloadSongs() {
     const popupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
 
     await downloadButton.first().click();
+    await page.waitForTimeout(1000);
 
-    popup = await popupPromise;
+    const selectorState = await page.evaluate(() => {
+      const visible = (el) => {
+        const style = window.getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          rect.width > 0 &&
+          rect.height > 0;
+      };
+
+      const checkboxes = [...document.querySelectorAll('input[type="checkbox"]')]
+        .filter(visible)
+        .map((el) => {
+          let parent = el.parentElement;
+          for (let i = 0; i < 4 && parent; i += 1) {
+            const text = (parent.innerText || "").trim().replace(/\s+/g, " ");
+            if (text.length > 10) {
+              return {
+                checked: el.checked,
+                text: text.slice(0, 500),
+                name: el.getAttribute("name") || "",
+                aria: el.getAttribute("aria-label") || "",
+              };
+            }
+            parent = parent.parentElement;
+          }
+          return {
+            checked: el.checked,
+            text: "",
+            name: el.getAttribute("name") || "",
+            aria: el.getAttribute("aria-label") || "",
+          };
+        });
+
+      return {
+        checkboxes,
+        bodyText: (document.body.innerText || "").slice(0, 20000),
+      };
+    });
+
+    const checkboxes = page.locator('input[type="checkbox"]:visible');
+    const checkboxCount = await checkboxes.count();
+
+    if (checkboxCount === 0) {
+      return {
+        success: false,
+        clicked: true,
+        downloads,
+        downloadErrors,
+        popupOpened: false,
+        popupUrl: null,
+        reason: "Download selector opened, but no visible song checkboxes were found.",
+        selectorState,
+      };
+    }
+
+    const songsToSelect = Math.min(2, checkboxCount);
+    for (let i = 0; i < songsToSelect; i += 1) {
+      await checkboxes.nth(i).check();
+    }
+
+    await page.waitForTimeout(500);
+
+    const selectedText = await page.evaluate(() => (document.body.innerText || "").match(/\\d+ songs selected/)?.[0] || "");
+
+    const selectorDownload = page.getByRole("button", { name: "Download", exact: true });
+    if (!(await selectorDownload.count())) {
+      return {
+        success: false,
+        clicked: true,
+        selected: songsToSelect,
+        selectedText,
+        downloads,
+        downloadErrors,
+        popupOpened: false,
+        popupUrl: null,
+        reason: "Songs were selected, but the selector Download button was not found.",
+        selectorState,
+      };
+    }
+
+    const selectorPopupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
+    await selectorDownload.first().click();
+    popup = await selectorPopupPromise;
     await page.waitForTimeout(5000);
 
     const result = await page.evaluate(() => ({
@@ -382,6 +466,8 @@ async function downloadSongs() {
     return {
       success: downloads.length > 0,
       clicked: true,
+      selected: songsToSelect,
+      selectedText,
       downloads,
       downloadErrors,
       popupOpened: Boolean(popup),
