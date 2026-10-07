@@ -165,7 +165,7 @@ function validatePrompt(prompt) {
 
   if (normalized.length > MAX_PROMPT_LENGTH) {
     throw new Error(
-      `Brev prompt is ${normalized.length} characters. Maximum allowed is ${MAX_PROMPT_LENGTH}.`
+      `Brev prompt is ${normalized.length} characters. Maximum allowed is ${MAX_PROMPT_LENGTH} characters.`
     );
   }
 
@@ -350,7 +350,6 @@ async function downloadSongs() {
 
     page.on("download", downloadHandler);
 
-    let popup = null;
     const popupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
 
     await downloadButton.first().click();
@@ -360,18 +359,40 @@ async function downloadSongs() {
       const visible = (el) => {
         const style = window.getComputedStyle(el);
         const rect = el.getBoundingClientRect();
-        return style.visibility !== "hidden" &&
+        return (
+          style.visibility !== "hidden" &&
           style.display !== "none" &&
           rect.width > 0 &&
-          rect.height > 0;
+          rect.height > 0
+        );
       };
+
+      const compactText = (el) =>
+        (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ");
+
+      const describe = (el) => ({
+        tag: el.tagName.toLowerCase(),
+        text: compactText(el).slice(0, 500),
+        role: el.getAttribute("role") || "",
+        ariaLabel: el.getAttribute("aria-label") || "",
+        ariaSelected: el.getAttribute("aria-selected") || "",
+        ariaChecked: el.getAttribute("aria-checked") || "",
+        dataState: el.getAttribute("data-state") || "",
+        dataSelected: el.getAttribute("data-selected") || "",
+        tabIndex: el.getAttribute("tabindex") || "",
+        className: typeof el.className === "string" ? el.className : "",
+        id: el.id || "",
+        title: el.getAttribute("title") || "",
+        onclick: el.getAttribute("onclick") || "",
+        outerHTML: el.outerHTML.slice(0, 2200),
+      });
 
       const checkboxes = [...document.querySelectorAll('input[type="checkbox"]')]
         .filter(visible)
         .map((el) => {
           let parent = el.parentElement;
           for (let i = 0; i < 4 && parent; i += 1) {
-            const text = (parent.innerText || "").trim().replace(/\s+/g, " ");
+            const text = compactText(parent);
             if (text.length > 10) {
               return {
                 checked: el.checked,
@@ -392,40 +413,42 @@ async function downloadSongs() {
 
       const roleCheckboxes = [...document.querySelectorAll('[role="checkbox"]')]
         .filter(visible)
-        .map((el) => ({
-          text: (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 500),
-          ariaChecked: el.getAttribute("aria-checked") || "",
-          ariaLabel: el.getAttribute("aria-label") || "",
-          outerHTML: el.outerHTML.slice(0, 1200),
-        }));
+        .map(describe);
 
       const selectedElements = [...document.querySelectorAll('[aria-selected], [data-state], [data-selected]')]
         .filter(visible)
-        .map((el) => ({
-          tag: el.tagName.toLowerCase(),
-          text: (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 300),
-          ariaSelected: el.getAttribute("aria-selected") || "",
-          dataState: el.getAttribute("data-state") || "",
-          dataSelected: el.getAttribute("data-selected") || "",
-          role: el.getAttribute("role") || "",
-          outerHTML: el.outerHTML.slice(0, 1000),
-        }))
+        .map(describe)
         .filter((x) => x.text || x.ariaSelected || x.dataState || x.dataSelected);
 
       const songTextNodes = [...document.querySelectorAll("*")]
-        .filter((el) => visible(el) && (el.innerText || "").trim() === "Signal Over Europa")
-        .slice(0, 5)
-        .map((el) => ({
-          tag: el.tagName.toLowerCase(),
-          className: typeof el.className === "string" ? el.className : "",
-          outerHTML: el.outerHTML.slice(0, 1800),
-        }));
+        .filter((el) => visible(el) && compactText(el) === "Signal Over Europa")
+        .slice(0, 8)
+        .map((el) => {
+          const ancestors = [];
+          let current = el;
+          for (let i = 0; i < 6 && current; i += 1) {
+            ancestors.push(describe(current));
+            current = current.parentElement;
+          }
+          return {
+            element: describe(el),
+            ancestors,
+          };
+        });
+
+      const candidateCards = [...document.querySelectorAll("div, li, article, button, a")]
+        .filter(visible)
+        .filter((el) => compactText(el).includes("Signal Over Europa"))
+        .filter((el) => compactText(el).length < 900)
+        .slice(0, 20)
+        .map(describe);
 
       return {
         checkboxes,
         roleCheckboxes,
-        selectedElements: selectedElements.slice(0, 30),
+        selectedElements: selectedElements.slice(0, 50),
         songTextNodes,
+        candidateCards,
         bodyText: (document.body.innerText || "").slice(0, 20000),
       };
     });
@@ -453,7 +476,7 @@ async function downloadSongs() {
 
     await page.waitForTimeout(500);
 
-    const selectedText = await page.evaluate(() => (document.body.innerText || "").match(/\\d+ songs selected/)?.[0] || "");
+    const selectedText = await page.evaluate(() => (document.body.innerText || "").match(/\d+ songs selected/)?.[0] || "");
 
     const selectorDownload = page.getByRole("button", { name: "Download", exact: true });
     if (!(await selectorDownload.count())) {
@@ -473,7 +496,7 @@ async function downloadSongs() {
 
     const selectorPopupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
     await selectorDownload.first().click();
-    popup = await selectorPopupPromise;
+    const popup = await selectorPopupPromise;
     await page.waitForTimeout(5000);
 
     const result = await page.evaluate(() => ({
