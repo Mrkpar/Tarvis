@@ -518,6 +518,12 @@ void setup()
     app.getApp<Firestore::Documents>(Docs);
 
     Serial.println("Firebase initialized.");
+
+    // Publish the current physical gate state now that Firestore is ready.
+    // This is required when the gate is already open/closed during boot;
+    // updateGateStatus() runs once before Firebase initialization as well.
+    publishGateStatus();
+
     Serial.println("HAL is ready.");
 }
 
