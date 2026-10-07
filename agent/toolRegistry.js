@@ -21,7 +21,7 @@ const { createTask, loadTask, listTasks, updateTask } = require("./taskStore");
 const codingWorker = require("./tools/codingWorker");
 const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
-const { prepareSession: prepareBrevSession, inspect: inspectBrev, generateMusic: generateBrevMusic } = require("./tools/brev");\nconst { createMusicPlan } = require("./tools/musicDirector");
+const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic } = require("./tools/brev");\nconst { createMusicPlan } = require("./tools/musicDirector");
 
 const tools = {
   repo_map: {
@@ -240,6 +240,12 @@ return codingWorker.enabled()
     execute: async () => inspectBrev(),
   },
 
+  brev_inspect_library: {
+    description:
+      "Safely inspect the authenticated Brev.ai library and discover existing tracks plus download controls. This NEVER generates music and never clicks Generate or Download.",
+    execute: async () => inspectBrevLibrary(),
+  },
+
   brev_generate: {
     description:
       "Generate music in the authenticated Brev.ai account. The prompt MUST be 400 characters or fewer. One generation normally produces two distinct songs. This performs a real paid-account generation and should only be used when the user has requested music generation.",
@@ -423,6 +429,7 @@ case "shelly_garden_control":
 
 case "brev_prepare_session":
 case "brev_inspect":
+case "brev_inspect_library":
   return {};
 
 case "brev_generate":
