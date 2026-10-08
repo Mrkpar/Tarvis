@@ -461,7 +461,7 @@ const partialGateButton =
   document.getElementById("partial-gate-button");
 
 const gateStatus =
-  document.getElementById("gate-status");
+  document.getElementById("gate-status-text");
 
 const gateAutoCloseModal = document.getElementById("gate-auto-close-modal");
 const gateAutoCloseYes = document.getElementById("gate-auto-close-yes");
@@ -507,31 +507,83 @@ gateAutoCloseModal?.addEventListener("click", (event) => {
 
 let gateCommandTimeout = null;
 let gateCommandUnsubscribe = null;
+let gateCommandPending = false;
+let gateCommandLockUntil = 0;
+let gateCommandLockTimer = null;
+let gateCurrentStatus = null;
+
+function isGateCommandLocked() {
+  return gateCommandPending || Date.now() < gateCommandLockUntil;
+}
 
 function updateGateControlButtons() {
   if (!gateOpenButton || !gateCloseButton || !partialGateButton) {
     return;
   }
 
-  const commandBusy = Boolean(gateCommandTimeout || gateCommandUnsubscribe);
+  const commandLocked = isGateCommandLocked();
 
-  gateOpenButton.disabled = commandBusy;
-  gateCloseButton.disabled = commandBusy;
-  partialGateButton.disabled = commandBusy;
+  gateOpenButton.disabled = commandLocked || gateCurrentStatus === "open";
+  gateCloseButton.disabled = commandLocked || gateCurrentStatus === "closed";
+  partialGateButton.disabled = commandLocked;
+}
+
+function startGateCommandLock(action) {
+  const lockDuration = action === "partial" ? 9000 : 20000;
+
+  gateCommandLockUntil = Date.now() + lockDuration;
+
+  if (gateCommandLockTimer) {
+    clearTimeout(gateCommandLockTimer);
+  }
+
+  gateCommandLockTimer = setTimeout(() => {
+    gateCommandLockUntil = 0;
+    gateCommandLockTimer = null;
+    updateGateControlButtons();
+    updateDashboardGateStatus();
+  }, lockDuration + 50);
+
+  updateGateControlButtons();
 }
 
 function setGateStatusDisplay(status) {
-  if (!gateStatus || gateCommandTimeout || gateCommandUnsubscribe) {
+  gateCurrentStatus = status;
+
+  if (gateStatus && !isGateCommandLocked()) {
+    if (status === "open") {
+      gateStatus.textContent = "Gate is OPEN.";
+    } else if (status === "closed") {
+      gateStatus.textContent = "Gate is CLOSED.";
+    } else {
+      gateStatus.textContent = "Gate status unavailable.";
+    }
+  }
+
+  const container = document.getElementById("gate-status");
+
+  if (!container) {
     return;
   }
 
-  if (status === "open") {
-    gateStatus.textContent = "Gate is OPEN.";
+  container.classList.remove(
+    "is-open",
+    "is-closed",
+    "is-moving",
+    "is-unavailable"
+  );
+
+  if (isGateCommandLocked()) {
+    container.classList.add("is-moving");
+  } else if (status === "open") {
+    container.classList.add("is-open");
   } else if (status === "closed") {
-    gateStatus.textContent = "Gate is CLOSED.";
+    container.classList.add("is-closed");
   } else {
-    gateStatus.textContent = "Gate status unavailable.";
+    container.classList.add("is-unavailable");
   }
+
+  updateGateControlButtons();
 }
 
 async function sendGateCommand(action) {
@@ -539,7 +591,7 @@ async function sendGateCommand(action) {
     return;
   }
 
-  if (gateCommandTimeout || gateCommandUnsubscribe) {
+  if (isGateCommandLocked()) {
     return;
   }
 
@@ -555,9 +607,8 @@ async function sendGateCommand(action) {
       ? `${API_BASE_URL}/remote/gate/partial`
       : `${API_BASE_URL}/remote/gate`;
 
-  gateOpenButton.disabled = true;
-  gateCloseButton.disabled = true;
-  partialGateButton.disabled = true;
+  gateCommandPending = true;
+  updateGateControlButtons();
 
   gateStatus.textContent =
     action === "open"
@@ -584,6 +635,9 @@ async function sendGateCommand(action) {
     }
 
     const commandId = data.commandId;
+
+    gateCommandPending = false;
+    startGateCommandLock(action);
 
     if (action === "open") {
       const closeAfterThreeMinutes = await showGateAutoClosePrompt();
@@ -690,6 +744,7 @@ async function sendGateCommand(action) {
       error
     );
 
+    gateCommandPending = false;
     gateStatus.textContent =
       error.message ||
       "Gate command failed.";
@@ -709,6 +764,7 @@ function cleanupGateCommand() {
     gateCommandTimeout = null;
   }
 
+  gateCommandPending = false;
   updateGateControlButtons();
 }
 
