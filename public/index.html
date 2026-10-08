@@ -7,7 +7,7 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20260930-7" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20261008-1" />  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -128,18 +128,10 @@
       <span>Partial Open</span>
     </button>
 
-    <div id="gate-status" class="control-status">Ready</div>
-  </div>
-
-  <div class="sidebar-section" id="shadow-section">
-    <div class="section-label">SHADOW</div>
-
-    <button id="shadow-awake-button" class="control-button">
-      <span class="control-icon">&#9729;</span>
-      <span id="shadow-awake-label">Keep Awake</span>
-    </button>
-
-    <div id="shadow-awake-status" class="control-status">Checking...</div>
+    <div id="gate-status" class="tarvis-status gate-status is-unavailable">
+      <span class="status-dot"></span>
+      <span id="gate-status-text">Checking...</span>
+    </div>
   </div>
 
   <div class="sidebar-section">
@@ -162,11 +154,6 @@
       <span id="light-status-text">Checking...</span>
     </div>
 
-    <div class="tarvis-status-label">TARVIS</div>
-    <div id="tarvis-status" class="tarvis-status">
-      <span class="status-dot"></span>
-      <span id="tarvis-status-text">offline</span>
-    </div>
   </div>
 
   <div class="sidebar-section" id="eve-section">
@@ -217,6 +204,14 @@
       Settings
     </button>
   </nav>
+
+  <div class="sidebar-tarvis-status">
+    <div class="tarvis-status-label">TARVIS</div>
+    <div id="tarvis-status" class="tarvis-status">
+      <span class="status-dot"></span>
+      <span id="tarvis-status-text">offline</span>
+    </div>
+  </div>
 
   <div class="sidebar-version" id="sidebar-version">
     <div><span class="sidebar-version-label">Berry</span><span id="sidebar-version-berry">checking...</span></div>
@@ -483,7 +478,7 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20261004-1"></script>
+<script src="app.js?v=20261008-1"></script>
 <script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
 
