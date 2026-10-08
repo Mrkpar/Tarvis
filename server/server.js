@@ -152,6 +152,67 @@ async function maybeTurnOnEveIfDark() {
   }
 }
 
+let gateStatusUnsubscribe = null;
+let gateStatusListenerInitialized = false;
+let lastObservedGateStatus = null;
+
+function startGateStatusAutomation() {
+  if (gateStatusUnsubscribe) {
+    return;
+  }
+
+  const gateStatusRef = db.collection("gateStatus").doc("current");
+
+  gateStatusUnsubscribe = gateStatusRef.onSnapshot(
+    (snapshot) => {
+      const status = snapshot.exists ? snapshot.data()?.status : null;
+
+      if (!["open", "closed"].includes(status)) {
+        return;
+      }
+
+      if (!gateStatusListenerInitialized) {
+        lastObservedGateStatus = status;
+        gateStatusListenerInitialized = true;
+
+        console.log(
+          "[GATE STATUS AUTOMATION] Initial physical state:",
+          status.toUpperCase()
+        );
+
+        return;
+      }
+
+      if (status === lastObservedGateStatus) {
+        return;
+      }
+
+      const previousStatus = lastObservedGateStatus;
+      lastObservedGateStatus = status;
+
+      console.log(
+        "[GATE STATUS AUTOMATION] Physical state changed:",
+        previousStatus,
+        "->",
+        status
+      );
+
+      if (previousStatus === "closed" && status === "open") {
+        maybeTurnOnEveIfDark()
+          .then((result) => {
+            console.log("[EVE AUTO GATE LIGHTS]", result);
+          })
+          .catch((error) => {
+            console.error("[EVE AUTO GATE LIGHTS] Unexpected failure:", error);
+          });
+      }
+    },
+    (error) => {
+      console.error("[GATE STATUS AUTOMATION] Firestore listener failed:", error);
+    }
+  );
+}
+
 function clearScheduledGateAutoClose() {
   if (gateAutoCloseTimer) {
     clearTimeout(gateAutoCloseTimer);
@@ -698,18 +759,12 @@ async function createGateCommand(req, res, action, intent = null) {
           .FieldValue.serverTimestamp(),
     });
 
-    let eveAuto = null;
-
-    if (intent === "open") {
-      eveAuto = await maybeTurnOnEveIfDark();
-    }
-
     res.json({
       success: true,
       action,
       intent,
       commandId: docRef.id,
-      eveAuto,
+      eveAuto: null,
     });
   } catch (error) {
     console.error(
@@ -1296,6 +1351,7 @@ function startServer() {
   loadMemory();
   loadConversation();
   loadSettings();
+  startGateStatusAutomation();
 
   app.listen(PORT, () => {
     console.log(`Tarvis is running at http://localhost:${PORT}`);
