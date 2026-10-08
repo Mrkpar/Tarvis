@@ -1352,8 +1352,8 @@ main {
   font-size: 12px;
 }
 
-.sidebar-version {
-  margin-top: 12px;
+ .sidebar-version {
+  margin-top: 8px;
   padding: 12px 10px 0;
   border-top: 1px solid var(--border);
   color: var(--text-muted);
@@ -2852,7 +2852,7 @@ Fixed desktop application viewport
 }
 
 .tarvis-status-label {
-  margin-top: 8px;
+  margin-top: 0;
   margin-bottom: 3px;
   color: var(--text-muted);
   font-size: 9px;
@@ -3609,6 +3609,72 @@ Fixed desktop application viewport
   }
 }
 
+
+/* ===== GATE STATUS ===== */
+
+.gate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  min-width: 170px;
+  margin: 8px 0 0;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  transition: all 0.2s ease;
+}
+
+.gate-status .status-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.gate-status.is-closed {
+  color: #8ff0a4;
+  background: rgba(72, 200, 100, 0.1);
+}
+
+.gate-status.is-closed .status-dot {
+  background: #48c864;
+  box-shadow: 0 0 9px rgba(72, 200, 100, 0.75);
+}
+
+.gate-status.is-open {
+  color: #ff8a8a;
+  background: rgba(255, 80, 80, 0.1);
+}
+
+.gate-status.is-open .status-dot {
+  background: #ff4d4d;
+  box-shadow: 0 0 9px rgba(255, 77, 77, 0.65);
+}
+
+.gate-status.is-moving {
+  color: var(--blue-bright);
+  background: rgba(85, 201, 232, 0.08);
+}
+
+.gate-status.is-moving .status-dot {
+  background: var(--blue);
+  box-shadow: 0 0 9px rgba(85, 201, 232, 0.65);
+}
+
+.gate-status.is-unavailable {
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gate-status.is-unavailable .status-dot {
+  background: #888;
+  box-shadow: none;
+}
+
+.sidebar-tarvis-status {
+  margin-top: auto;
+  padding-top: 12px;
+}
 
 /* ===== EVE / GATE NOTIFICATIONS ===== */
 
