@@ -984,7 +984,13 @@ async function updateDashboardGateStatus() {
       throw new Error(data.error || "Could not read gate status.");
     }
 
-    gateAutoCloseAt = data.status === "open" ? data.autoCloseAt || null : null;
+    const closingDeadlines = [data.autoCloseAt, data.safetyCloseAt]
+      .filter(Boolean)
+      .map((value) => Date.parse(value))
+      .filter(Number.isFinite);
+    gateAutoCloseAt = data.status === "open" && closingDeadlines.length
+      ? new Date(Math.min(...closingDeadlines)).toISOString()
+      : null;
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
       setGateStatusDisplay("open");
