@@ -463,6 +463,87 @@ const partialGateButton =
 const gateStatus =
   document.getElementById("gate-status-text");
 
+const gateSafetyOnButton = document.getElementById("gate-safety-on");
+const gateSafetyOffButton = document.getElementById("gate-safety-off");
+const gateSafetyStatus = document.getElementById("gate-safety-status");
+const gateSafetyStatusText = document.getElementById("gate-safety-status-text");
+let gateSafetyEnabled = false;
+let gateSafetyRequestPending = false;
+
+function renderGateSafetyStatus(enabled, available = true) {
+  gateSafetyEnabled = Boolean(enabled);
+  if (gateSafetyStatus) {
+    gateSafetyStatus.classList.remove("is-closed", "is-open", "is-moving", "is-unavailable");
+    gateSafetyStatus.classList.add(!available ? "is-unavailable" : enabled ? "is-closed" : "is-unavailable");
+  }
+  if (gateSafetyStatusText) {
+    gateSafetyStatusText.textContent = !available
+      ? "Safety setting unavailable"
+      : enabled
+        ? "15-minute auto-close ON"
+        : "15-minute auto-close OFF";
+  }
+  if (gateSafetyOnButton) gateSafetyOnButton.disabled = gateSafetyRequestPending || !available || enabled;
+  if (gateSafetyOffButton) gateSafetyOffButton.disabled = gateSafetyRequestPending || !available || !enabled;
+}
+
+async function updateGateSafetyStatus() {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const token = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/gate/safety-close`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read gate safety setting.");
+    renderGateSafetyStatus(data.enabled, true);
+  } catch (error) {
+    console.error("Gate safety setting error:", error);
+    renderGateSafetyStatus(false, false);
+  }
+}
+
+async function setGateSafetyEnabled(enabled) {
+  if (gateSafetyRequestPending) return;
+  const user = auth.currentUser;
+  if (!user) {
+    showTarvisToast("Please sign in to change gate safety.");
+    return;
+  }
+  gateSafetyRequestPending = true;
+  if (gateSafetyOnButton) gateSafetyOnButton.disabled = true;
+  if (gateSafetyOffButton) gateSafetyOffButton.disabled = true;
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/gate/safety-close`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ enabled })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Could not change gate safety setting.");
+    renderGateSafetyStatus(data.enabled, true);
+    showTarvisToast(enabled
+      ? "15-minute gate safety close enabled."
+      : "15-minute gate safety close disabled.");
+  } catch (error) {
+    console.error("Gate safety setting update failed:", error);
+    showTarvisToast(error.message || "Could not change gate safety setting.");
+    await updateGateSafetyStatus();
+  } finally {
+    gateSafetyRequestPending = false;
+    if (gateSafetyOnButton) gateSafetyOnButton.disabled = gateSafetyEnabled;
+    if (gateSafetyOffButton) gateSafetyOffButton.disabled = !gateSafetyEnabled;
+  }
+}
+
+gateSafetyOnButton?.addEventListener("click", () => setGateSafetyEnabled(true));
+gateSafetyOffButton?.addEventListener("click", () => setGateSafetyEnabled(false));
+
 const gateAutoCloseModal = document.getElementById("gate-auto-close-modal");
 const gateAutoCloseYes = document.getElementById("gate-auto-close-yes");
 const gateAutoCloseNo = document.getElementById("gate-auto-close-no");
@@ -1960,6 +2041,7 @@ auth.onAuthStateChanged(async (user) => {
     updateDashboardGateStatus();
     updateLightStatus();
     updateEveStatus();
+    updateGateSafetyStatus();
     updateShadowAwakeStatus();
     updateTarvisStatus();
     setInterval(updateTarvisStatus, 5000);
@@ -2005,7 +2087,8 @@ async function updateDashboardStatuses() {
   await Promise.allSettled([
     updateDashboardGateStatus(),
     updateLightStatus(),
-    updateEveStatus()
+    updateEveStatus(),
+    updateGateSafetyStatus()
   ]);
 }
 
