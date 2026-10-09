@@ -3676,6 +3676,20 @@ Fixed desktop application viewport
   padding-top: 12px;
 }
 
+/* ===== GATE SAFETY CONTROL ===== */
+
+.gate-safety-description {
+  margin-top: 8px;
+  max-width: 230px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+#gate-safety-status.is-closed {
+  color: #8ff0a4;
+}
+
 /* ===== EVE / GATE NOTIFICATIONS ===== */
 
 .eve-button {
