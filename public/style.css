@@ -3801,3 +3801,59 @@ Fixed desktop application viewport
     bottom: 16px;
   }
 }
+
+
+/* ===== GATE AUTO-CLOSE TIMER PICKER ===== */
+.gate-closing-countdown {
+  margin: 7px 0 0 14px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.gate-timer-digits {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 20px 0 8px;
+}
+
+.gate-timer-digit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 54px;
+  gap: 5px;
+}
+
+.gate-timer-arrow {
+  width: 40px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--blue-bright);
+  cursor: pointer;
+}
+
+.gate-timer-arrow:hover {
+  background: rgba(85, 201, 232, 0.13);
+  border-color: var(--border-bright);
+}
+
+.gate-timer-digit-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 58px;
+  border: 1px solid var(--border-bright);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font-family: monospace;
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
