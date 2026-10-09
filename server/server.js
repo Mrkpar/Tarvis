@@ -801,11 +801,21 @@ app.get(
             ? "closed"
             : "unknown";
 
+      const openedAt = getSetting("gateSafetyOpenSince");
+      const openedAtMs = openedAt ? Date.parse(openedAt) : NaN;
+      const safetyCloseAt =
+        status === "open" &&
+        getSetting("gateSafetyCloseEnabled") === true &&
+        Number.isFinite(openedAtMs)
+          ? new Date(openedAtMs + GATE_SAFETY_CLOSE_MS).toISOString()
+          : null;
+
       res.json({
         status,
         available: status !== "unknown",
         updatedAt: snapshot.updateTime?.toDate?.()?.toISOString?.() || null,
-        autoCloseAt: status === "open" ? gateAutoCloseAt : null
+        autoCloseAt: status === "open" ? gateAutoCloseAt : null,
+        safetyCloseAt
       });
     } catch (error) {
       console.error("[REMOTE GATE STATUS]", error);
