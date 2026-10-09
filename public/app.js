@@ -547,6 +547,11 @@ gateSafetyOffButton?.addEventListener("click", () => setGateSafetyEnabled(false)
 const gateAutoCloseModal = document.getElementById("gate-auto-close-modal");
 const gateAutoCloseYes = document.getElementById("gate-auto-close-yes");
 const gateAutoCloseNo = document.getElementById("gate-auto-close-no");
+const gateTimerDigitValues = Array.from(document.querySelectorAll("[data-digit]"));
+const gateClosingCountdown = document.getElementById("gate-closing-countdown");
+let selectedGateCloseSeconds = 60;
+let gateAutoCloseAt = null;
+let gateCountdownInterval = null;
 const tarvisToast = document.getElementById("tarvis-toast");
 let gateAutoCloseResolver = null;
 let tarvisToastTimer = null;
@@ -561,11 +566,43 @@ function showTarvisToast(message, duration = 3500) {
   }, duration);
 }
 
+function renderGateTimerDigits() {
+  const digits = String(selectedGateCloseSeconds).padStart(3, "0");
+  gateTimerDigitValues.forEach((element) => {
+    const place = Number(element.dataset.digit);
+    const index = place === 100 ? 0 : place === 10 ? 1 : 2;
+    element.textContent = digits[index];
+  });
+}
+
+function formatGateSeconds(seconds) {
+  const safeSeconds = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainingSeconds = safeSeconds % 60;
+  return minutes > 0 ? `${minutes}:${String(remainingSeconds).padStart(2, "0")}` : `${remainingSeconds} sec`;
+}
+
+function renderGateClosingCountdown() {
+  if (!gateClosingCountdown) return;
+  if (gateCurrentStatus !== "open") {
+    gateClosingCountdown.textContent = "";
+    gateClosingCountdown.style.display = "none";
+    return;
+  }
+  gateClosingCountdown.style.display = "";
+  if (!gateAutoCloseAt) {
+    gateClosingCountdown.textContent = "No closing timer set";
+    return;
+  }
+  const remaining = Math.max(0, (Date.parse(gateAutoCloseAt) - Date.now()) / 1000);
+  gateClosingCountdown.textContent = `Gate closes in: ${formatGateSeconds(remaining)}`;
+}
+
 function closeGateAutoClosePrompt(answer) {
   if (gateAutoCloseModal) gateAutoCloseModal.style.display = "none";
   const resolver = gateAutoCloseResolver;
   gateAutoCloseResolver = null;
-  if (resolver) resolver(answer);
+  if (resolver) resolver(answer ? selectedGateCloseSeconds : false);
 }
 
 function showGateAutoClosePrompt() {
@@ -575,12 +612,23 @@ function showGateAutoClosePrompt() {
       resolve(false);
       return;
     }
+    selectedGateCloseSeconds = 60;
+    renderGateTimerDigits();
     gateAutoCloseModal.style.display = "flex";
     gateAutoCloseYes?.focus();
   });
 }
 
 gateAutoCloseYes?.addEventListener("click", () => closeGateAutoClosePrompt(true));
+gateAutoCloseModal?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-step]");
+  if (!button) return;
+  const step = Number(button.dataset.step);
+  selectedGateCloseSeconds = Math.max(1, Math.min(999, selectedGateCloseSeconds + step));
+  renderGateTimerDigits();
+});
+renderGateTimerDigits();
+if (!gateCountdownInterval) gateCountdownInterval = setInterval(renderGateClosingCountdown, 1000);
 gateAutoCloseNo?.addEventListener("click", () => closeGateAutoClosePrompt(false));
 gateAutoCloseModal?.addEventListener("click", (event) => {
   if (event.target === gateAutoCloseModal) closeGateAutoClosePrompt(false);
@@ -630,6 +678,7 @@ function startGateCommandLock(action) {
 
 function setGateStatusDisplay(status) {
   gateCurrentStatus = status;
+  renderGateClosingCountdown();
 
   if (gateStatus && !isGateCommandLocked()) {
     if (status === "open") {
@@ -720,16 +769,17 @@ async function sendGateCommand(action) {
     gateCommandPending = false;
     startGateCommandLock(action);
 
-    if (action === "open") {
-      const closeAfterThreeMinutes = await showGateAutoClosePrompt();
+    if (action === "open" || action === "partial") {
+      const closeTimerSeconds = await showGateAutoClosePrompt();
+      const shouldScheduleClose = Number.isInteger(closeTimerSeconds) && closeTimerSeconds >= 1;
 
       showTarvisToast(
-        closeAfterThreeMinutes
-          ? "Gate opening! It will close automatically in 3 minutes."
-          : "Gate opening!"
+        shouldScheduleClose
+          ? `Gate ${action === "partial" ? "partially opening" : "opening"}! It will close automatically in ${formatGateSeconds(closeTimerSeconds)}.`
+          : action === "partial" ? "Gate partially opening! No closing timer set." : "Gate opening! No closing timer set."
       );
 
-      if (closeAfterThreeMinutes) {
+      if (shouldScheduleClose) {
         try {
           const scheduleResponse = await fetch(
             `${API_BASE_URL}/remote/gate/auto-close`,
@@ -739,7 +789,7 @@ async function sendGateCommand(action) {
                 "Authorization": `Bearer ${token}`,
                 "Content-Type": "application/json"
               },
-              body: JSON.stringify({ delaySeconds: 180 })
+              body: JSON.stringify({ delaySeconds: closeTimerSeconds })
             }
           );
 
@@ -749,7 +799,9 @@ async function sendGateCommand(action) {
             throw new Error(scheduleData.error || "Could not schedule automatic gate closing.");
           }
 
-          showTarvisToast("Gate opening! Automatic closing is scheduled for 3 minutes.", 4500);
+          gateAutoCloseAt = scheduleData.autoCloseAt || new Date(Date.now() + closeTimerSeconds * 1000).toISOString();
+          renderGateClosingCountdown();
+          showTarvisToast(`Automatic closing scheduled in ${formatGateSeconds(closeTimerSeconds)}.`, 4500);
         } catch (scheduleError) {
           console.error("Gate auto-close scheduling error:", scheduleError);
           showTarvisToast("Gate opening! Automatic closing could not be scheduled.", 5000);
@@ -929,6 +981,7 @@ async function updateDashboardGateStatus() {
       throw new Error(data.error || "Could not read gate status.");
     }
 
+    gateAutoCloseAt = data.status === "open" ? data.autoCloseAt || null : null;
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
       setGateStatusDisplay("open");
@@ -941,6 +994,8 @@ async function updateDashboardGateStatus() {
     }
   } catch (error) {
     console.error("Gate status error:", error);
+    gateAutoCloseAt = null;
+    renderGateClosingCountdown();
     renderDashboardStatus(
       dashboardGateStatus,
       "Unavailable",
