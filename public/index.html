@@ -132,6 +132,7 @@
       <span class="status-dot"></span>
       <span id="gate-status-text">Checking...</span>
     </div>
+    <div id="gate-closing-countdown" class="gate-closing-countdown" aria-live="polite">Checking closing timer...</div>
   </div>
 
   <div class="sidebar-section">
@@ -295,10 +296,27 @@
   <div id="gate-auto-close-modal" class="gate-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="gate-auto-close-title">
     <div class="gate-modal">
       <div class="gate-modal-label">GATE</div>
-      <h2 id="gate-auto-close-title">Close the gate after 3 minutes?</h2>
-      <p>The gate is opening. Tarvis can close it automatically in 3 minutes.</p>
+      <h2 id="gate-auto-close-title">Close in ... seconds?</h2>
+      <p>The gate is opening. Choose when Tarvis should close it automatically.</p>
+      <div class="gate-timer-digits" role="group" aria-label="Auto-close delay in seconds">
+        <div class="gate-timer-digit" data-place="100">
+          <button type="button" class="gate-timer-arrow" data-step="100" aria-label="Increase hundreds digit">&#9650;</button>
+          <span class="gate-timer-digit-value" data-digit="100">0</span>
+          <button type="button" class="gate-timer-arrow" data-step="-100" aria-label="Decrease hundreds digit">&#9660;</button>
+        </div>
+        <div class="gate-timer-digit" data-place="10">
+          <button type="button" class="gate-timer-arrow" data-step="10" aria-label="Increase tens digit">&#9650;</button>
+          <span class="gate-timer-digit-value" data-digit="10">6</span>
+          <button type="button" class="gate-timer-arrow" data-step="-10" aria-label="Decrease tens digit">&#9660;</button>
+        </div>
+        <div class="gate-timer-digit" data-place="1">
+          <button type="button" class="gate-timer-arrow" data-step="1" aria-label="Increase ones digit">&#9650;</button>
+          <span class="gate-timer-digit-value" data-digit="1">0</span>
+          <button type="button" class="gate-timer-arrow" data-step="-1" aria-label="Decrease ones digit">&#9660;</button>
+        </div>
+      </div>
       <div class="gate-modal-actions">
-        <button id="gate-auto-close-yes" type="button" class="control-button gate-modal-button gate-modal-primary">YES</button>
+        <button id="gate-auto-close-yes" type="button" class="control-button gate-modal-button gate-modal-primary">SET TIMER</button>
         <button id="gate-auto-close-no" type="button" class="control-button gate-modal-button">NO</button>
       </div>
     </div>
