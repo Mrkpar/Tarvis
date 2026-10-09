@@ -914,7 +914,7 @@ app.post(
     try {
       const delaySeconds = Number(req.body?.delaySeconds);
 
-      if (!Number.isFinite(delaySeconds) || delaySeconds < 1 || delaySeconds > 3600) {
+      if (!Number.isFinite(delaySeconds) || delaySeconds < 1 || delaySeconds > 999) {
         return res.status(400).json({
           success: false,
           error: "Auto-close delay must be between 1 and 999 seconds.",
