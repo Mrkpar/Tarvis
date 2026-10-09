@@ -43,6 +43,7 @@ const app = express();
 const PORT = 3000;
 
 let gateAutoCloseTimer = null;
+let gateAutoCloseAt = null;
 let gateSafetyCloseTimer = null;
 const GATE_SAFETY_CLOSE_MS = 15 * 60 * 1000;
 
@@ -242,6 +243,7 @@ function clearScheduledGateAutoClose() {
     clearTimeout(gateAutoCloseTimer);
     gateAutoCloseTimer = null;
   }
+  gateAutoCloseAt = null;
 }
 
 function clearGateSafetyClose() {
@@ -277,12 +279,14 @@ async function queueGateCloseIfOpen(source, createdBy = "system") {
 function scheduleGateAutoClose(delaySeconds, createdBy) {
   clearScheduledGateAutoClose();
 
-  const delayMs = Math.max(1, Number(delaySeconds || 180)) * 1000;
+  const delayMs = Math.max(1, Number(delaySeconds || 60)) * 1000;
+  gateAutoCloseAt = new Date(Date.now() + delayMs).toISOString();
 
   gateAutoCloseTimer = setTimeout(async () => {
     gateAutoCloseTimer = null;
+    gateAutoCloseAt = null;
     try {
-      await queueGateCloseIfOpen("gate_auto_close_3m", createdBy || "system");
+      await queueGateCloseIfOpen("gate_auto_close_timer", createdBy || "system");
     } catch (error) {
       console.error("[GATE AUTO CLOSE] Failed:", error);
     }
@@ -291,6 +295,7 @@ function scheduleGateAutoClose(delaySeconds, createdBy) {
   return {
     scheduled: true,
     delaySeconds: Math.round(delayMs / 1000),
+    autoCloseAt: gateAutoCloseAt,
   };
 }
 
@@ -799,7 +804,8 @@ app.get(
       res.json({
         status,
         available: status !== "unknown",
-        updatedAt: snapshot.updateTime?.toDate?.()?.toISOString?.() || null
+        updatedAt: snapshot.updateTime?.toDate?.()?.toISOString?.() || null,
+        autoCloseAt: status === "open" ? gateAutoCloseAt : null
       });
     } catch (error) {
       console.error("[REMOTE GATE STATUS]", error);
@@ -906,12 +912,12 @@ app.post(
   requirePermission("gate"),
   async (req, res) => {
     try {
-      const delaySeconds = Number(req.body?.delaySeconds || 180);
+      const delaySeconds = Number(req.body?.delaySeconds);
 
       if (!Number.isFinite(delaySeconds) || delaySeconds < 1 || delaySeconds > 3600) {
         return res.status(400).json({
           success: false,
-          error: "Auto-close delay must be between 1 and 3600 seconds.",
+          error: "Auto-close delay must be between 1 and 999 seconds.",
         });
       }
 
