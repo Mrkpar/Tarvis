@@ -577,9 +577,7 @@ function renderGateTimerDigits() {
 
 function formatGateSeconds(seconds) {
   const safeSeconds = Math.max(0, Math.ceil(seconds));
-  const minutes = Math.floor(safeSeconds / 60);
-  const remainingSeconds = safeSeconds % 60;
-  return minutes > 0 ? `${minutes}:${String(remainingSeconds).padStart(2, "0")}` : `${remainingSeconds} sec`;
+  return `${safeSeconds} sec`;
 }
 
 function renderGateClosingCountdown() {
@@ -624,7 +622,12 @@ gateAutoCloseModal?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-step]");
   if (!button) return;
   const step = Number(button.dataset.step);
-  selectedGateCloseSeconds = Math.max(1, Math.min(999, selectedGateCloseSeconds + step));
+  const digits = String(selectedGateCloseSeconds).padStart(3, "0").split("");
+  const index = Math.abs(step) === 100 ? 0 : Math.abs(step) === 10 ? 1 : 2;
+  const currentDigit = Number(digits[index]);
+  digits[index] = String((currentDigit + (step > 0 ? 1 : 9)) % 10);
+  const nextSeconds = Number(digits.join(""));
+  if (nextSeconds > 0) selectedGateCloseSeconds = nextSeconds;
   renderGateTimerDigits();
 });
 renderGateTimerDigits();
