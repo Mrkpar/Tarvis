@@ -43,6 +43,8 @@ const app = express();
 const PORT = 3000;
 
 let gateAutoCloseTimer = null;
+let gateSafetyCloseTimer = null;
+const GATE_SAFETY_CLOSE_MS = 15 * 60 * 1000;
 
 function getBudapestDateParts(date = new Date()) {
   const parts = Object.fromEntries(
@@ -180,6 +182,19 @@ function startGateStatusAutomation() {
           status.toUpperCase()
         );
 
+        if (status === "open") {
+          let openedAt = getSetting("gateSafetyOpenSince");
+          if (!openedAt || !Number.isFinite(Date.parse(openedAt))) {
+            openedAt = new Date().toISOString();
+            setSetting("gateSafetyOpenSince", openedAt);
+          }
+          if (getSetting("gateSafetyCloseEnabled") === true) {
+            scheduleGateSafetyClose(openedAt);
+          }
+        } else {
+          clearGateSafetyClose();
+          setSetting("gateSafetyOpenSince", null);
+        }
         return;
       }
 
@@ -197,7 +212,16 @@ function startGateStatusAutomation() {
         status
       );
 
-      if (previousStatus === "closed" && status === "open") {
+      if (status === "closed") {
+        clearGateSafetyClose();
+        setSetting("gateSafetyOpenSince", null);
+      } else if (previousStatus === "closed" && status === "open") {
+        const openedAt = new Date().toISOString();
+        setSetting("gateSafetyOpenSince", openedAt);
+        if (getSetting("gateSafetyCloseEnabled") === true) {
+          scheduleGateSafetyClose(openedAt);
+        }
+
         maybeTurnOnEveIfDark()
           .then((result) => {
             console.log("[EVE AUTO GATE LIGHTS]", result);
@@ -220,6 +244,36 @@ function clearScheduledGateAutoClose() {
   }
 }
 
+function clearGateSafetyClose() {
+  if (gateSafetyCloseTimer) {
+    clearTimeout(gateSafetyCloseTimer);
+    gateSafetyCloseTimer = null;
+  }
+}
+
+async function queueGateCloseIfOpen(source, createdBy = "system") {
+  const snapshot = await db.collection("gateStatus").doc("current").get();
+  const status = snapshot.exists ? snapshot.data()?.status : null;
+
+  if (status !== "open") {
+    console.log(`[${source}] No toggle sent; physical gate state is ${status || "unknown"}.`);
+    return { queued: false, status: status || "unknown" };
+  }
+
+  await db.collection("commands").add({
+    action: "gate",
+    intent: "close",
+    status: "pending",
+    createdBy,
+    source,
+    createdAt:
+      require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+  });
+
+  console.log(`[${source}] Gate confirmed OPEN; close toggle queued.`);
+  return { queued: true, status };
+}
+
 function scheduleGateAutoClose(delaySeconds, createdBy) {
   clearScheduledGateAutoClose();
 
@@ -227,19 +281,8 @@ function scheduleGateAutoClose(delaySeconds, createdBy) {
 
   gateAutoCloseTimer = setTimeout(async () => {
     gateAutoCloseTimer = null;
-
     try {
-      await db.collection("commands").add({
-        action: "gate",
-        status: "pending",
-        createdBy: createdBy || "system",
-        source: "gate_auto_close",
-        createdAt:
-          require("firebase-admin/firestore")
-            .FieldValue.serverTimestamp(),
-      });
-
-      console.log("[GATE AUTO CLOSE] Close command queued.");
+      await queueGateCloseIfOpen("gate_auto_close_3m", createdBy || "system");
     } catch (error) {
       console.error("[GATE AUTO CLOSE] Failed:", error);
     }
@@ -249,6 +292,30 @@ function scheduleGateAutoClose(delaySeconds, createdBy) {
     scheduled: true,
     delaySeconds: Math.round(delayMs / 1000),
   };
+}
+
+function scheduleGateSafetyClose(openedAt = new Date().toISOString()) {
+  clearGateSafetyClose();
+  if (getSetting("gateSafetyCloseEnabled") !== true) return;
+
+  const openedAtMs = Date.parse(openedAt);
+  const remainingMs = Math.max(0, GATE_SAFETY_CLOSE_MS - (Date.now() - openedAtMs));
+
+  gateSafetyCloseTimer = setTimeout(async () => {
+    gateSafetyCloseTimer = null;
+    if (getSetting("gateSafetyCloseEnabled") !== true) return;
+
+    try {
+      const result = await queueGateCloseIfOpen("gate_safety_close_15m");
+      if (result.queued) {
+        setSetting("gateSafetyOpenSince", null);
+      }
+    } catch (error) {
+      console.error("[GATE SAFETY CLOSE] Failed:", error);
+    }
+  }, remainingMs);
+
+  console.log("[GATE SAFETY CLOSE] Check scheduled in", Math.ceil(remainingMs / 1000), "seconds.");
 }
 const PACKAGE_VERSION = require("../package.json").version;
 
@@ -785,6 +852,51 @@ app.post(
   requirePermission("gate"),
   async (req, res) => {
     await createGateCommand(req, res, "gate", "open");
+  }
+);
+
+app.get(
+  "/remote/gate/safety-close",
+  requireAuth,
+  requirePermission("gate"),
+  (req, res) => {
+    res.json({ enabled: getSetting("gateSafetyCloseEnabled") === true, delayMinutes: 15 });
+  }
+);
+
+app.post(
+  "/remote/gate/safety-close",
+  requireAuth,
+  requirePermission("gate"),
+  async (req, res) => {
+    try {
+      if (typeof req.body?.enabled !== "boolean") {
+        return res.status(400).json({ success: false, error: "enabled must be true or false." });
+      }
+
+      const enabled = req.body.enabled;
+      setSetting("gateSafetyCloseEnabled", enabled);
+
+      if (!enabled) {
+        clearGateSafetyClose();
+      } else {
+        const snapshot = await db.collection("gateStatus").doc("current").get();
+        const status = snapshot.exists ? snapshot.data()?.status : null;
+        if (status === "open") {
+          let openedAt = getSetting("gateSafetyOpenSince");
+          if (!openedAt || !Number.isFinite(Date.parse(openedAt))) {
+            openedAt = new Date().toISOString();
+            setSetting("gateSafetyOpenSince", openedAt);
+          }
+          scheduleGateSafetyClose(openedAt);
+        }
+      }
+
+      res.json({ success: true, enabled, delayMinutes: 15 });
+    } catch (error) {
+      console.error("[GATE SAFETY CLOSE SETTING]", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
   }
 );
 
