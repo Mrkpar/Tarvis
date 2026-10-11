@@ -551,6 +551,7 @@ const gateTimerDigitValues = Array.from(document.querySelectorAll("[data-digit]"
 const gateClosingCountdown = document.getElementById("gate-closing-countdown");
 let selectedGateCloseSeconds = 60;
 let gateAutoCloseAt = null;
+let gateSafetyCloseAt = null;
 let gateCountdownInterval = null;
 const tarvisToast = document.getElementById("tarvis-toast");
 let gateAutoCloseResolver = null;
@@ -589,13 +590,19 @@ function renderGateClosingCountdown() {
   }
   gateClosingCountdown.style.display = "";
   const cancelButton = document.getElementById("gate-cancel-auto-close");
-  if (!gateAutoCloseAt) {
+  if (cancelButton) {
+    cancelButton.style.display = gateAutoCloseAt ? "" : "none";
+    cancelButton.disabled = gateCancelAutoClosePending || !gateAutoCloseAt;
+  }
+  const deadlines = [gateAutoCloseAt, gateSafetyCloseAt]
+    .filter(Boolean)
+    .map((value) => Date.parse(value))
+    .filter(Number.isFinite);
+  if (!deadlines.length) {
     gateClosingCountdown.textContent = "No closing timer set";
-    if (cancelButton) cancelButton.style.display = "none";
     return;
   }
-  if (cancelButton) cancelButton.style.display = "";
-  const remaining = Math.max(0, (Date.parse(gateAutoCloseAt) - Date.now()) / 1000);
+  const remaining = Math.max(0, (Math.min(...deadlines) - Date.now()) / 1000);
   gateClosingCountdown.textContent = `Gate closes in: ${formatGateSeconds(remaining)}`;
 }
 
@@ -1028,12 +1035,11 @@ async function updateDashboardGateStatus() {
       throw new Error(data.error || "Could not read gate status.");
     }
 
-    const closingDeadlines = [data.autoCloseAt, data.safetyCloseAt]
-      .filter(Boolean)
-      .map((value) => Date.parse(value))
-      .filter(Number.isFinite);
-    gateAutoCloseAt = data.status === "open" && closingDeadlines.length
-      ? new Date(Math.min(...closingDeadlines)).toISOString()
+    gateAutoCloseAt = data.status === "open" && data.autoCloseAt
+      ? data.autoCloseAt
+      : null;
+    gateSafetyCloseAt = data.status === "open" && data.safetyCloseAt
+      ? data.safetyCloseAt
       : null;
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
@@ -1048,6 +1054,7 @@ async function updateDashboardGateStatus() {
   } catch (error) {
     console.error("Gate status error:", error);
     gateAutoCloseAt = null;
+    gateSafetyCloseAt = null;
     renderGateClosingCountdown();
     renderDashboardStatus(
       dashboardGateStatus,
