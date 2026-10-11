@@ -551,6 +551,7 @@ const gateTimerDigitValues = Array.from(document.querySelectorAll("[data-digit]"
 const gateClosingCountdown = document.getElementById("gate-closing-countdown");
 let selectedGateCloseSeconds = 60;
 let gateAutoCloseAt = null;
+let gateSafetyCloseAt = null;
 let gateCountdownInterval = null;
 const tarvisToast = document.getElementById("tarvis-toast");
 let gateAutoCloseResolver = null;
@@ -588,13 +589,63 @@ function renderGateClosingCountdown() {
     return;
   }
   gateClosingCountdown.style.display = "";
-  if (!gateAutoCloseAt) {
+  const cancelButton = document.getElementById("gate-cancel-auto-close");
+  if (cancelButton) {
+    cancelButton.style.display = gateAutoCloseAt ? "" : "none";
+    cancelButton.disabled = gateCancelAutoClosePending || !gateAutoCloseAt;
+  }
+  const deadlines = [gateAutoCloseAt, gateSafetyCloseAt]
+    .filter(Boolean)
+    .map((value) => Date.parse(value))
+    .filter(Number.isFinite);
+  if (!deadlines.length) {
     gateClosingCountdown.textContent = "No closing timer set";
     return;
   }
-  const remaining = Math.max(0, (Date.parse(gateAutoCloseAt) - Date.now()) / 1000);
+  const remaining = Math.max(0, (Math.min(...deadlines) - Date.now()) / 1000);
   gateClosingCountdown.textContent = `Gate closes in: ${formatGateSeconds(remaining)}`;
 }
+
+const gateCancelAutoCloseButton = document.getElementById("gate-cancel-auto-close");
+let gateCancelAutoClosePending = false;
+
+async function cancelGateAutoClose() {
+  if (gateCancelAutoClosePending) return;
+  const user = auth.currentUser;
+  if (!user) {
+    showTarvisToast("Please sign in to cancel automatic closing.");
+    return;
+  }
+  gateCancelAutoClosePending = true;
+  if (gateCancelAutoCloseButton) gateCancelAutoCloseButton.disabled = true;
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/gate/auto-close/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Could not cancel automatic gate closing.");
+    }
+    gateAutoCloseAt = null;
+    renderGateClosingCountdown();
+    showTarvisToast(data.cancelled
+      ? "Automatic gate closing cancelled. The gate will remain open until you close it manually or set another timer."
+      : "No automatic gate-closing timer was active.");
+  } catch (error) {
+    console.error("Cancel gate auto-close failed:", error);
+    showTarvisToast(error.message || "Could not cancel automatic gate closing.");
+  } finally {
+    gateCancelAutoClosePending = false;
+    renderGateClosingCountdown();
+    if (gateCancelAutoCloseButton) {
+      gateCancelAutoCloseButton.disabled = !gateAutoCloseAt;
+    }
+  }
+}
+
+gateCancelAutoCloseButton?.addEventListener("click", cancelGateAutoClose);
 
 function closeGateAutoClosePrompt(answer) {
   if (gateAutoCloseModal) gateAutoCloseModal.style.display = "none";
@@ -984,12 +1035,11 @@ async function updateDashboardGateStatus() {
       throw new Error(data.error || "Could not read gate status.");
     }
 
-    const closingDeadlines = [data.autoCloseAt, data.safetyCloseAt]
-      .filter(Boolean)
-      .map((value) => Date.parse(value))
-      .filter(Number.isFinite);
-    gateAutoCloseAt = data.status === "open" && closingDeadlines.length
-      ? new Date(Math.min(...closingDeadlines)).toISOString()
+    gateAutoCloseAt = data.status === "open" && data.autoCloseAt
+      ? data.autoCloseAt
+      : null;
+    gateSafetyCloseAt = data.status === "open" && data.safetyCloseAt
+      ? data.safetyCloseAt
       : null;
     if (data.status === "open") {
       renderDashboardStatus(dashboardGateStatus, "OPEN", "is-open");
@@ -1004,6 +1054,7 @@ async function updateDashboardGateStatus() {
   } catch (error) {
     console.error("Gate status error:", error);
     gateAutoCloseAt = null;
+    gateSafetyCloseAt = null;
     renderGateClosingCountdown();
     renderDashboardStatus(
       dashboardGateStatus,
