@@ -946,6 +946,23 @@ app.post(
 );
 
 app.post(
+  "/remote/gate/auto-close/cancel",
+  requireAuth,
+  requirePermission("gate"),
+  (req, res) => {
+    try {
+      const hadScheduledClose = Boolean(gateAutoCloseTimer || gateAutoCloseAt);
+      clearScheduledGateAutoClose();
+      console.log("[REMOTE GATE AUTO CLOSE] Cancelled by", req.user.uid);
+      res.json({ success: true, cancelled: hadScheduledClose, autoCloseAt: null });
+    } catch (error) {
+      console.error("[REMOTE GATE AUTO CLOSE CANCEL]", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  }
+);
+
+app.post(
   "/remote/gate/partial",
   requireAuth,
   requirePermission("gate"),
