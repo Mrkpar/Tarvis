@@ -588,13 +588,57 @@ function renderGateClosingCountdown() {
     return;
   }
   gateClosingCountdown.style.display = "";
+  const cancelButton = document.getElementById("gate-cancel-auto-close");
   if (!gateAutoCloseAt) {
     gateClosingCountdown.textContent = "No closing timer set";
+    if (cancelButton) cancelButton.style.display = "none";
     return;
   }
+  if (cancelButton) cancelButton.style.display = "";
   const remaining = Math.max(0, (Date.parse(gateAutoCloseAt) - Date.now()) / 1000);
   gateClosingCountdown.textContent = `Gate closes in: ${formatGateSeconds(remaining)}`;
 }
+
+const gateCancelAutoCloseButton = document.getElementById("gate-cancel-auto-close");
+let gateCancelAutoClosePending = false;
+
+async function cancelGateAutoClose() {
+  if (gateCancelAutoClosePending) return;
+  const user = auth.currentUser;
+  if (!user) {
+    showTarvisToast("Please sign in to cancel automatic closing.");
+    return;
+  }
+  gateCancelAutoClosePending = true;
+  if (gateCancelAutoCloseButton) gateCancelAutoCloseButton.disabled = true;
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/remote/gate/auto-close/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "Could not cancel automatic gate closing.");
+    }
+    gateAutoCloseAt = null;
+    renderGateClosingCountdown();
+    showTarvisToast(data.cancelled
+      ? "Automatic gate closing cancelled. The gate will remain open until you close it manually or set another timer."
+      : "No automatic gate-closing timer was active.");
+  } catch (error) {
+    console.error("Cancel gate auto-close failed:", error);
+    showTarvisToast(error.message || "Could not cancel automatic gate closing.");
+  } finally {
+    gateCancelAutoClosePending = false;
+    renderGateClosingCountdown();
+    if (gateCancelAutoCloseButton) {
+      gateCancelAutoCloseButton.disabled = !gateAutoCloseAt;
+    }
+  }
+}
+
+gateCancelAutoCloseButton?.addEventListener("click", cancelGateAutoClose);
 
 function closeGateAutoClosePrompt(answer) {
   if (gateAutoCloseModal) gateAutoCloseModal.style.display = "none";
