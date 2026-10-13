@@ -440,6 +440,7 @@ async function downloadSongs() {
 
     const downloads = [];
     const downloadErrors = [];
+    const pendingDownloads = [];
 
     const captureDownload = async (download) => {
       try {
@@ -453,10 +454,14 @@ async function downloadSongs() {
     };
 
     const downloadHandler = (download) => {
-      captureDownload(download);
+      pendingDownloads.push(captureDownload(download));
     };
 
+    // Brev may initiate the file download from a popup instead of the library page.
     page.on("download", downloadHandler);
+    page.on("popup", (popup) => {
+      popup.on("download", downloadHandler);
+    });
 
     const popupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
 
@@ -624,7 +629,13 @@ async function downloadSongs() {
     const selectorPopupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
     await selectorDownload.first().click();
     const popup = await selectorPopupPromise;
-    await page.waitForTimeout(5000);
+    // Give Brev time to start the downloads, then wait for every saveAs() to finish.
+    const downloadDeadline = Date.now() + 30000;
+    while (downloads.length + downloadErrors.length < selectedSongs.length &&
+           Date.now() < downloadDeadline) {
+      await page.waitForTimeout(250);
+    }
+    await Promise.all(pendingDownloads);
 
     const result = await page.evaluate(() => ({
       url: location.href,
@@ -648,7 +659,7 @@ async function downloadSongs() {
     }));
 
     return {
-      success: downloads.length > 0,
+      success: downloads.length >= selectedSongs.length,
       clicked: true,
       selected: selectedSongs,
       selectedCount: songsToSelect,
