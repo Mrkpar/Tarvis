@@ -629,10 +629,15 @@ async function downloadSongs() {
     const selectorPopupPromise = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
     await selectorDownload.first().click();
     const popup = await selectorPopupPromise;
-    // Give Brev time to start the downloads, then wait for every saveAs() to finish.
+    // Brev can package multiple selected songs into one ZIP download.
+    // Wait for either one ZIP, one download per selected song, or a download error.
     const downloadDeadline = Date.now() + 30000;
-    while (downloads.length + downloadErrors.length < selectedSongs.length &&
-           Date.now() < downloadDeadline) {
+    const hasZipDownload = () => downloads.some(({ filename }) => /\.zip$/i.test(filename));
+    while (
+      downloads.length + downloadErrors.length < selectedSongs.length &&
+      !hasZipDownload() &&
+      Date.now() < downloadDeadline
+    ) {
       await page.waitForTimeout(250);
     }
     await Promise.all(pendingDownloads);
@@ -659,7 +664,10 @@ async function downloadSongs() {
     }));
 
     return {
-      success: downloads.length >= selectedSongs.length,
+      // A single ZIP can contain all selected songs, so download count need not
+      // equal song count. Report success when at least one download was saved
+      // and none of the captured downloads failed to save.
+      success: downloads.length > 0 && downloadErrors.length === 0,
       clicked: true,
       selected: selectedSongs,
       selectedCount: songsToSelect,
