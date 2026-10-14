@@ -708,7 +708,7 @@ function updateGateControlButtons() {
 
   gateOpenButton.disabled = commandLocked || gateCurrentStatus === "open";
   gateCloseButton.disabled = commandLocked || gateCurrentStatus === "closed";
-  partialGateButton.disabled = commandLocked;
+  partialGateButton.disabled = commandLocked || gateCurrentStatus === "open";
 }
 
 function startGateCommandLock(action) {
@@ -814,7 +814,7 @@ async function sendGateCommand(action) {
 
     const data = await response.json();
 
-    if (!response.ok || !data.success || !data.commandId) {
+    if (!response.ok || !data.success || (!data.direct && !data.commandId)) {
       throw new Error(data.error || "Gate command failed.");
     }
 
@@ -873,6 +873,13 @@ async function sendGateCommand(action) {
         : action === "close"
           ? "Close command queued. Waiting for HAL..."
           : "Partial-open command queued. Waiting for HAL...";
+
+    if (data.direct) {
+      gateStatus.textContent = "Command delivered to HAL. Waiting for gate status...";
+      cleanupGateCommand();
+      updateDashboardGateStatus();
+      return;
+    }
 
     const commandRef =
       db.collection("commands").doc(commandId);
