@@ -826,12 +826,60 @@ app.get(
 
 /* ===== REMOTE GATE API ===== */
 
+async function sendGateCommandToHal(action) {
+  const halUrl = process.env.HAL_COMMAND_URL;
+  const halToken = process.env.HAL_COMMAND_TOKEN;
+
+  if (!halUrl && !halToken) return null;
+  if (!halUrl || !halToken) {
+    throw new Error("HAL direct-command configuration is incomplete. Set both HAL_COMMAND_URL and HAL_COMMAND_TOKEN.");
+  }
+
+  const response = await fetch(halUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/plain",
+      "X-Tarvis-Token": halToken,
+    },
+    body: action === "partial" ? "partial" : "gate",
+    signal: AbortSignal.timeout(5000),
+  });
+
+  let result = {};
+  try {
+    result = await response.json();
+  } catch {
+    // The status code below still gives us a useful failure if HAL sent no JSON.
+  }
+
+  if (!response.ok || result.success !== true) {
+    throw new Error(result.error || `HAL rejected the command (HTTP ${response.status}).`);
+  }
+
+  return result;
+}
+
 async function createGateCommand(req, res, action, intent = null) {
   try {
     const user = req.user;
 
     clearScheduledGateAutoClose();
 
+    const directResult = await sendGateCommandToHal(action);
+    if (directResult) {
+      console.log(`[REMOTE GATE ${action.toUpperCase()}] Delivered directly to HAL.`);
+      return res.json({
+        success: true,
+        action,
+        intent,
+        direct: true,
+        commandId: null,
+        eveAuto: null,
+      });
+    }
+
+    // Compatibility mode: until direct HAL settings are configured, keep the
+    // existing Firestore queue so the current ESP32 firmware continues to work.
     const docRef = await db.collection("commands").add({
       action,
       intent,
@@ -847,6 +895,7 @@ async function createGateCommand(req, res, action, intent = null) {
       action,
       intent,
       commandId: docRef.id,
+      direct: false,
       eveAuto: null,
     });
   } catch (error) {
