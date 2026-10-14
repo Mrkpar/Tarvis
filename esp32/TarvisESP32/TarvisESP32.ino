@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WebServer.h>
 #include <WiFiClientSecure.h>
 #include <FirebaseClient.h>
 
@@ -39,6 +40,11 @@ Firestore::Documents Docs;
 
 WiFiClientSecure sslClient;
 AsyncClientClass aClient(sslClient);
+WebServer halServer(80);
+
+#ifndef HAL_COMMAND_TOKEN
+#error "Define HAL_COMMAND_TOKEN in secrets.h before compiling."
+#endif
 
 const int RELAY_SBS = 32;
 const int RELAY_PAR = 33;
@@ -215,6 +221,56 @@ bool pulseRelay(int relayPin)
     Serial.println("Relay pulse complete.");
 
     return true;
+}
+
+
+void handleHalCommand()
+{
+    if (!halServer.hasHeader("X-Tarvis-Token") ||
+        halServer.header("X-Tarvis-Token") != String(HAL_COMMAND_TOKEN))
+    {
+        halServer.send(401, "application/json", "{\"success\":false,\"error\":\"Unauthorized\"}");
+        return;
+    }
+
+    if (!halServer.hasArg("plain"))
+    {
+        halServer.send(400, "application/json", "{\"success\":false,\"error\":\"Missing command body\"}");
+        return;
+    }
+
+    String action = halServer.arg("plain");
+    action.trim();
+
+    int relayPin = -1;
+    if (action == "gate")
+    {
+        relayPin = RELAY_SBS;
+    }
+    else if (action == "partial")
+    {
+        relayPin = RELAY_PAR;
+    }
+    else
+    {
+        halServer.send(400, "application/json", "{\"success\":false,\"error\":\"Unsupported gate command\"}");
+        return;
+    }
+
+    if (!pulseRelay(relayPin))
+    {
+        halServer.send(409, "application/json", "{\"success\":false,\"error\":\"Relay is busy\"}");
+        return;
+    }
+
+    // Give the opener a moment to react before refreshing the physical status.
+    delay(500);
+    updateGateStatus();
+    publishGateStatus();
+
+    Serial.print("Direct HTTP command completed: ");
+    Serial.println(action);
+    halServer.send(200, "application/json", "{\"success\":true,\"direct\":true}");
 }
 
 void processData(AsyncResult &aResult)
@@ -502,6 +558,12 @@ void setup()
 
     connectWiFi();
 
+    const char *headerKeys[] = {"X-Tarvis-Token"};
+    halServer.collectHeaders(headerKeys, 1);
+    halServer.on("/command", HTTP_POST, handleHalCommand);
+    halServer.begin();
+    Serial.println("HAL HTTP command endpoint ready on port 80.");
+
     Serial.println("Initializing Firebase...");
 
     sslClient.setInsecure();
@@ -529,6 +591,7 @@ void setup()
 
 void loop()
 {
+    halServer.handleClient();
     app.loop();
 
     updateGateStatus();
