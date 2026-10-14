@@ -401,7 +401,7 @@ void checkCommands()
         return;
     }
 
-    int documentIndex = response.indexOf(""document"");
+    int documentIndex = response.indexOf("\"document\"");
 
     if (documentIndex < 0)
     {
@@ -409,7 +409,7 @@ void checkCommands()
         return;
     }
 
-    int nameIndex = response.indexOf(""name"", documentIndex);
+    int nameIndex = response.indexOf("\"name\"", documentIndex);
 
     if (nameIndex < 0)
     {
@@ -448,7 +448,7 @@ void checkCommands()
     Serial.println(documentPath);
 
     int actionIndex = response.indexOf(
-        ""action"",
+        "\"action\"",
         documentIndex
     );
 
@@ -459,7 +459,7 @@ void checkCommands()
     }
 
     int stringValueIndex = response.indexOf(
-        ""stringValue"",
+        "\"stringValue\"",
         actionIndex
     );
 
