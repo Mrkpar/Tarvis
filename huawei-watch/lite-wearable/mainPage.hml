@@ -1,0 +1,10 @@
+<div class="container">
+    <text class="title">Tarvis Gate</text>
+    <text class="status">{{ gateStatus }}</text>
+
+    <text class="button open-button" onclick="openGate">OPEN</text>
+    <text class="button close-button" onclick="closeGate">CLOSE</text>
+    <text class="button partial-button" onclick="partialOpen">PARTIAL OPEN</text>
+
+    <text class="feedback">{{ feedback }}</text>
+</div>
