@@ -6,9 +6,11 @@ function enabled() {
 }
 
 function request(endpoint, data = {}, signal) {
-  const timeoutMs = endpoint === "/run-command" || endpoint === "/write-file-base64"
-    ? Number(process.env.TARVIS_CODING_WORKER_COMMAND_TIMEOUT_MS || 120000)
-    : Number(process.env.TARVIS_CODING_WORKER_TIMEOUT_MS || 30000);
+  const timeoutMs = endpoint === "/run-command-long"
+    ? Number(process.env.TARVIS_MUSIC_RENDER_TIMEOUT_MS || 900000)
+    : endpoint === "/run-command" || endpoint === "/write-file-base64"
+      ? Number(process.env.TARVIS_CODING_WORKER_COMMAND_TIMEOUT_MS || 120000)
+      : Number(process.env.TARVIS_CODING_WORKER_TIMEOUT_MS || 30000);
   const base = process.env.TARVIS_CODING_WORKER_URL;
   if (!base) throw new Error("TARVIS_CODING_WORKER_URL is not configured.");
 
@@ -67,6 +69,7 @@ const writeFileBase64 = (path, base64, signal) => request("/write-file-base64", 
 const editFile = (path, oldText, newText, signal) => request("/edit-file", { path, oldText, newText }, signal);
 const searchFiles = (path, searchTerm, signal) => request("/search-files", { path, searchTerm }, signal);
 const runCommand = (command, cwd, signal) => request("/run-command", { command, cwd }, signal);
+const runCommandLong = (command, cwd, timeoutMs = 900000, signal) => request("/run-command-long", { command, cwd, timeoutMs }, signal);
 const gitStatus = (cwd, signal) => request("/git-status", { cwd }, signal);
 const gitDiff = (cwd, signal) => request("/git-diff", { cwd }, signal);
 const listWorkspaces = signal => request("/list-workspaces", {}, signal);
@@ -168,6 +171,7 @@ module.exports = {
   editFile,
   searchFiles,
   runCommand,
+  runCommandLong,
   gitStatus,
   gitDiff,
   listWorkspaces,
