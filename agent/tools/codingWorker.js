@@ -6,7 +6,7 @@ function enabled() {
 }
 
 function request(endpoint, data = {}, signal) {
-  const timeoutMs = endpoint === "/run-command"
+  const timeoutMs = endpoint === "/run-command" || endpoint === "/write-file-base64"
     ? Number(process.env.TARVIS_CODING_WORKER_COMMAND_TIMEOUT_MS || 120000)
     : Number(process.env.TARVIS_CODING_WORKER_TIMEOUT_MS || 30000);
   const base = process.env.TARVIS_CODING_WORKER_URL;
@@ -63,6 +63,7 @@ function request(endpoint, data = {}, signal) {
 const listDirectory = (path, signal) => request("/list-directory", { path }, signal);
 const readFile = (path, signal) => request("/read-file", { path }, signal);
 const writeFile = (path, content, signal) => request("/write-file", { path, content }, signal);
+const writeFileBase64 = (path, base64, signal) => request("/write-file-base64", { path, base64 }, signal);
 const editFile = (path, oldText, newText, signal) => request("/edit-file", { path, oldText, newText }, signal);
 const searchFiles = (path, searchTerm, signal) => request("/search-files", { path, searchTerm }, signal);
 const runCommand = (command, cwd, signal) => request("/run-command", { command, cwd }, signal);
@@ -163,6 +164,7 @@ module.exports = {
   listDirectory,
   readFile,
   writeFile,
+  writeFileBase64,
   editFile,
   searchFiles,
   runCommand,
