@@ -41,6 +41,7 @@ const handlers = {
   },
   "/search-files": async body => searchFiles(body.path, body.searchTerm),
   "/run-command": async body => runCommand(body.command, body.cwd),
+  "/run-command-long": async body => runCommand(body.command, body.cwd, body.timeoutMs || 900000),
   "/git-status": async body => gitStatus(body.cwd),
   "/git-diff": async body => gitDiff(body.cwd),
   "/list-workspaces": async () => listWorkspaces(),
