@@ -164,7 +164,7 @@ async function createMusicVideo({
   const command = "$ErrorActionPreference = 'Stop'; $project = '" +
     shadowProject.replace(/'/g, "''") + "'; $script = '" +
     shadowScript.replace(/'/g, "''") + "'; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -ProjectDir $project; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }";
-  const rendered = await codingWorker.runCommand(command, SHADOW_ROOT, options.signal);
+  const rendered = await codingWorker.runCommandLong(command, SHADOW_ROOT, 900000, options.signal);
   if (rendered.exitCode !== 0) {
     throw new Error("FFmpeg render failed (exit " + rendered.exitCode + "): " +
       String(rendered.stderr || rendered.stdout || "no diagnostic output").slice(-5000));
