@@ -64,10 +64,15 @@ if (-not (Test-Path -LiteralPath $svg -PathType Leaf)) { throw "Mood artwork SVG
 if ($LASTEXITCODE -ne 0) { throw "FFmpeg audio concatenation failed with exit code $LASTEXITCODE." }
 
 $programFilesX86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
-$edgeCandidates = @(
-  (if ($programFilesX86) { Join-Path $programFilesX86 "Microsoft\Edge\Application\msedge.exe" }),
-  (if ($env:ProgramFiles) { Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe" })
-) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
+$edgeCandidates = @()
+if ($programFilesX86) {
+  $candidate = Join-Path $programFilesX86 "Microsoft\Edge\Application\msedge.exe"
+  if (Test-Path -LiteralPath $candidate -PathType Leaf) { $edgeCandidates += $candidate }
+}
+if ($env:ProgramFiles) {
+  $candidate = Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe"
+  if (Test-Path -LiteralPath $candidate -PathType Leaf) { $edgeCandidates += $candidate }
+}
 if (-not $edgeCandidates) { throw "Microsoft Edge is required on Shadow to render the generated SVG artwork to PNG." }
 $edge = $edgeCandidates[0]
 $svgUri = "file:///" + $svg.Replace('\', '/').Replace(' ', '%20')
