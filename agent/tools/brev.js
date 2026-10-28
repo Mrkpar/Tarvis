@@ -409,7 +409,7 @@ async function generateAndDownload({
     };
   }
 
-  const download = await downloadSongs();
+  const download = await downloadSongs({ songTitles: newSongs.slice(0, 2).map((song) => song.title) });
   return {
     success: Boolean(download.success),
     generation,
@@ -418,7 +418,7 @@ async function generateAndDownload({
   };
 }
 
-async function downloadSongs() {
+async function downloadSongs({ songTitles } = {}) {
   const session = await openBrev();
   const { page } = session;
 
@@ -445,9 +445,10 @@ async function downloadSongs() {
     const captureDownload = async (download) => {
       try {
         const filename = download.suggestedFilename();
-        const targetPath = require("path").join(downloadDir, filename);
+        const uniqueFilename = Date.now() + "-" + filename;
+        const targetPath = require("path").join(downloadDir, uniqueFilename);
         await download.saveAs(targetPath);
-        downloads.push({ filename, path: targetPath, url: download.url() });
+        downloads.push({ filename: uniqueFilename, originalFilename: filename, path: targetPath, url: download.url() });
       } catch (error) {
         downloadErrors.push(error.message);
       }
@@ -584,11 +585,23 @@ async function downloadSongs() {
       };
     }
 
-    const songsToSelect = Math.min(2, songCount);
+    const allTitles = await songs.locator("div[title]").evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("title") || "")
+    );
+    let selectedIndexes;
+    if (Array.isArray(songTitles) && songTitles.length) {
+      selectedIndexes = songTitles.map((title) => allTitles.findIndex((item) => item === title));
+      if (selectedIndexes.some((index) => index < 0) || new Set(selectedIndexes).size !== selectedIndexes.length) {
+        throw new Error("One or more newly generated Brev songs could not be found in the download selector.");
+      }
+    } else {
+      selectedIndexes = Array.from({ length: Math.min(2, songCount) }, (_, index) => index);
+    }
+    const songsToSelect = selectedIndexes.length;
     const selectedSongs = [];
 
-    for (let i = 0; i < songsToSelect; i += 1) {
-      const song = songs.nth(i);
+    for (const songIndex of selectedIndexes) {
+      const song = songs.nth(songIndex);
       const titleElement = song.locator("div[title]").first();
       const title = await titleElement.getAttribute("title");
 
