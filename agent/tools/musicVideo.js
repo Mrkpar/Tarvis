@@ -60,6 +60,18 @@ function buildMoodSvg({ request, mood }) {
     '<text x="84" y="1000" font-family="Segoe UI,Arial,sans-serif" font-size="25" letter-spacing="7" fill="#e9f0f7" opacity=".65">MOODTIDE · ' + title + '</text></svg>';
 }
 
+function buildRainSvg({ request, mood }) {
+  const text = (String(mood || "") + " " + String(request || "")).toLowerCase();
+  const storm = /rain|storm|thunder|lightning|eső|vihar|mennydörgés|blitz|regen|gewitter/.test(text);
+  const drops = storm ? Array.from({ length: 260 }, (_, i) => {
+    const x = (i * 137 + 29) % 1980 - 30;
+    const y = (i * 83 + 17) % 1110 - 30;
+    const len = 20 + (i % 8) * 5;
+    return '<path d="M' + x + ' ' + y + ' l-15 ' + len + '" stroke="#d8efff" stroke-width="' + (i % 4 === 0 ? 2 : 1) + '" stroke-linecap="round" opacity="' + (0.18 + (i % 6) * 0.035) + '"/>';
+  }).join("") : "";
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">' + drops + '</svg>';
+}
+
 async function uploadBufferToShadow(targetPath, buffer, signal) {
   if (buffer.length > MAX_ARCHIVE_BYTES) {
     throw new Error("Input file exceeds the 80 MiB upload limit: " + targetPath);
@@ -133,11 +145,16 @@ async function createMusicVideo({
     });
   }
 
-  const svg = buildMoodSvg({ request, mood: mood === "auto" ? request : mood });
+  const effectiveMood = mood === "auto" ? request : mood;
+  const svg = buildMoodSvg({ request, mood: effectiveMood });
+  const rainSvg = buildRainSvg({ request, mood: effectiveMood });
   const localSvg = path.join(localRoot, "background.svg");
   await fs.promises.writeFile(localSvg, svg, "utf8");
+  await fs.promises.writeFile(path.join(localRoot, "rain.svg"), rainSvg, "utf8");
   const shadowSvg = path.win32.join(shadowProject, "background.svg");
+  const shadowRainSvg = path.win32.join(shadowProject, "rain.svg");
   await uploadBufferToShadow(shadowSvg, Buffer.from(svg, "utf8"), options.signal);
+  await uploadBufferToShadow(shadowRainSvg, Buffer.from(rainSvg, "utf8"), options.signal);
 
   const scriptPath = path.resolve(__dirname, "..", "..", "scripts", "renderMusicVideo.ps1");
   const script = await fs.promises.readFile(scriptPath, "utf8");
@@ -171,4 +188,4 @@ async function createMusicVideo({
   };
 }
 
-module.exports = { createMusicVideo, buildMoodSvg, slugify };
+module.exports = { createMusicVideo, buildMoodSvg, buildRainSvg, slugify };
