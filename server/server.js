@@ -39,6 +39,32 @@ const {
   requireOwner,
 } = require("./authMiddleware");
 const codingWorker = require("../agent/tools/codingWorker");
+const { executeTool } = require("../agent/toolRegistry");
+
+const musicStudioJobs = new Map();
+let activeMusicStudioJobId = null;
+const MUSIC_JOB_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+function publicMusicJob(job) {
+  if (!job) return null;
+  return {
+    id: job.id,
+    status: job.status,
+    createdAt: job.createdAt,
+    updatedAt: job.updatedAt,
+    message: job.message,
+    result: job.result || null,
+    error: job.error || null,
+  };
+}
+
+function pruneMusicStudioJobs() {
+  const cutoff = Date.now() - MUSIC_JOB_RETENTION_MS;
+  for (const [id, job] of musicStudioJobs.entries()) {
+    if (job.status !== "running" && Date.parse(job.updatedAt) < cutoff) musicStudioJobs.delete(id);
+  }
+}
+
 const app = express();
 const PORT = 3000;
 
@@ -344,6 +370,7 @@ const BUILD_SHA = getBuildSha();
 
 const ALLOWED_ORIGINS = new Set([
   "https://tarvis-d3194.web.app",
+  "https://tarvis-d319.web.app",
   "http://localhost:3000",
   "http://127.0.0.1:3000"
 ]);
@@ -1462,6 +1489,77 @@ app.post("/agent/tasks/:taskId/resume", requireAuth, requirePermission("chat"), 
     console.error("[AGENT TASK RESUME]", error);
     res.status(500).json({ error: error.message });
   }
+});
+
+
+/* ===== MUSIC STUDIO ===== */
+app.post("/music/studio/jobs", requireAuth, requireOwner, async (req, res) => {
+  try {
+    pruneMusicStudioJobs();
+    if (activeMusicStudioJobId) {
+      const active = musicStudioJobs.get(activeMusicStudioJobId);
+      if (active?.status === "running") {
+        return res.status(409).json({ error: "A music video job is already running.", job: publicMusicJob(active) });
+      }
+      activeMusicStudioJobId = null;
+    }
+
+    const request = typeof req.body.request === "string" ? req.body.request.trim() : "";
+    if (!request) return res.status(400).json({ error: "Describe the music you want." });
+    if (request.length > 1200) return res.status(400).json({ error: "Music description must be 1,200 characters or fewer." });
+
+    const durationMinutes = Number(req.body.durationMinutes || 60);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240) {
+      return res.status(400).json({ error: "Playlist length must be between 1 and 240 minutes." });
+    }
+
+    const id = require("crypto").randomUUID();
+    const now = new Date().toISOString();
+    const job = {
+      id, status: "running", createdAt: now, updatedAt: now,
+      message: req.body.testMode === true
+        ? "Test run started. Tarvis is generating two prompt pairs, transferring the tracks to Shadow, and rendering the MP4. This uses Brev.ai credits."
+        : "Full playlist run started. Tarvis is generating music, transferring the tracks to Shadow, and rendering the MP4. This uses Brev.ai credits.",
+      result: null, error: null,
+    };
+    musicStudioJobs.set(id, job);
+    activeMusicStudioJobId = id;
+
+    res.status(202).json({ job: publicMusicJob(job) });
+
+    setImmediate(async () => {
+      try {
+        const result = await executeTool("music_create_video", {
+          request,
+          mood: typeof req.body.mood === "string" && req.body.mood.trim() ? req.body.mood.trim().slice(0, 100) : "auto",
+          durationMinutes,
+          testMode: req.body.testMode !== false,
+          instrumental: req.body.instrumental !== false,
+          private: true,
+        });
+        job.status = "completed";
+        job.result = result;
+        job.message = result.message || "Music video generation completed.";
+      } catch (error) {
+        job.status = "failed";
+        job.error = String(error?.message || error).slice(0, 5000);
+        job.message = "Music video generation failed. Review the error details below.";
+        console.error("[MUSIC STUDIO JOB]", id, error);
+      } finally {
+        job.updatedAt = new Date().toISOString();
+        if (activeMusicStudioJobId === id) activeMusicStudioJobId = null;
+      }
+    });
+  } catch (error) {
+    console.error("[MUSIC STUDIO START]", error);
+    res.status(500).json({ error: "Could not start the music video job." });
+  }
+});
+
+app.get("/music/studio/jobs/:jobId", requireAuth, requireOwner, async (req, res) => {
+  const job = musicStudioJobs.get(req.params.jobId);
+  if (!job) return res.status(404).json({ error: "Music job not found. Jobs are kept in memory for up to 24 hours after completion." });
+  res.json({ job: publicMusicJob(job) });
 });
 
 app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
