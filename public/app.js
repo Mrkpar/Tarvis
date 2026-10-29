@@ -2195,6 +2195,7 @@ function applyPermissionsToUI() {
 
   const chatNavButton = document.getElementById("chat-nav-button");
   const settingsNavButton = document.getElementById("settings-nav-button");
+  const musicStudioNavButton = document.getElementById("music-studio-nav-button");
 
   const gateOpenButton = document.getElementById("gate-open-button");
   const gateCloseButton = document.getElementById("gate-close-button");
@@ -2253,6 +2254,11 @@ function applyPermissionsToUI() {
     button.style.display =
       hasPermission("lights") ? "" : "none";
   });
+
+  /* MUSIC STUDIO: owner-only because it spends Brev.ai credits */
+  if (musicStudioNavButton) {
+    musicStudioNavButton.style.display = tarvisPermissions?.owner === true ? "" : "none";
+  }
 
   /* OWNER DEPLOYMENT CONTROLS */
   if (ownerDeploymentSection) {
