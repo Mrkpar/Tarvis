@@ -23,6 +23,7 @@ const { buildRepoMap: localBuildRepoMap } = require("./tools/repoMap");
 const { verifyDeployable } = require("./tools/deployVerify");
 const { prepareSession: prepareBrevSession, inspect: inspectBrev, inspectLibrary: inspectBrevLibrary, generateMusic: generateBrevMusic, downloadSongs: downloadBrevSongs, generateAndDownload: generateBrevAndDownload } = require("./tools/brev");
 const { createMusicPlan } = require("./tools/musicDirector");
+const { createMusicVideo } = require("./tools/musicVideo");
 
 const tools = {
   repo_map: {
@@ -274,6 +275,12 @@ return codingWorker.enabled()
       createMusicPlan({ request, durationMinutes, trackMinutes }),
   },
 
+  music_create_video: {
+    description:
+      "Create a music video end to end: plan related but varied Brev prompts, generate and download the tracks, transfer archives to Shadow, concatenate tracks with generated pairs separated, create mood-specific artwork, and render an MP4 with FFmpeg. This spends Brev credits and runs a real generation. Default testMode is true and intentionally generates exactly two prompts/four songs (about 12 minutes). Do not upload to YouTube.",
+    execute: async (args, options = {}) => createMusicVideo(args, options),
+  },
+
   eve_control: {
     description:
       "Control Eve, the SONOFF MINIR4 eWeLink lights. Use action on or off. Eve is a real home device and this performs the requested physical action.",
@@ -503,6 +510,42 @@ case "music_plan":
     },
   };
 
+case "music_create_video":
+  return {
+    request: {
+      type: "string",
+      description: "Describe the music and mood for the playlist.",
+    },
+    mood: {
+      type: "string",
+      description: "Visual mood or theme, for example rain and lightning. Defaults to auto.",
+    },
+    durationMinutes: {
+      type: "integer",
+      description: "Target playlist duration in minutes. Defaults to 60 outside test mode.",
+      minimum: 1,
+      maximum: 240,
+    },
+    testMode: {
+      type: "boolean",
+      description: "When true, generate exactly two prompts/four songs for the first end-to-end test. Defaults to true.",
+    },
+    instrumental: {
+      type: "boolean",
+      description: "Whether generated music should be instrumental. Defaults to true.",
+    },
+    private: {
+      type: "boolean",
+      description: "Whether Brev generations should be private. Defaults to true.",
+    },
+    waitTimeoutMs: {
+      type: "integer",
+      description: "Maximum time to wait for each Brev pair, in milliseconds.",
+      minimum: 30000,
+      maximum: 600000,
+    },
+  };
+
 case "eve_control":
   return {
     action: {
@@ -605,6 +648,9 @@ case "search_files":
 
 case "run_command":
   return ["command"];
+
+case "music_create_video":
+  return ["request"];
 
 case "laptop_edit_file":
   return ["path", "oldText", "newText"];

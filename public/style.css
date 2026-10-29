@@ -3857,3 +3857,191 @@ Fixed desktop application viewport
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* --------------------------------------------------
+   Music Studio
+-------------------------------------------------- */
+.music-studio-view {
+  flex: 1;
+  min-width: 0;
+}
+.music-studio-content {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  padding: 34px 42px 48px;
+}
+.music-studio-intro {
+  margin-bottom: 24px;
+}
+.music-studio-kicker {
+  margin-bottom: 9px;
+  color: var(--blue-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .17em;
+}
+.music-studio-intro h2 {
+  margin-bottom: 10px;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 500;
+}
+.music-studio-intro p {
+  max-width: 760px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.music-studio-card {
+  margin-bottom: 18px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: rgba(13, 34, 44, .78);
+  box-shadow: 0 14px 35px rgba(0, 0, 0, .12);
+}
+.music-studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.music-studio-field label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.music-studio-field textarea,
+.music-studio-field select {
+  width: 100%;
+  border: 1px solid var(--border-bright);
+  border-radius: 9px;
+  padding: 12px 13px;
+  outline: none;
+  background: rgba(3, 15, 21, .62);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.music-studio-field textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.music-studio-field textarea:focus,
+.music-studio-field select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(85, 201, 232, .08);
+}
+.music-studio-help,
+.music-studio-note {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.music-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+.music-studio-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  cursor: pointer;
+}
+.music-studio-check input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+.music-studio-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.music-studio-check strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.music-studio-check small {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.music-studio-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.music-studio-primary {
+  width: auto;
+  min-width: 220px;
+  justify-content: center;
+  background: rgba(85, 201, 232, .1);
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+.music-studio-primary:hover {
+  background: rgba(85, 201, 232, .17);
+}
+.music-studio-progress-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.music-studio-progress-heading h2 {
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.music-job-badge {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+.music-job-badge.is-running {
+  border-color: var(--border-bright);
+  color: var(--blue-bright);
+}
+.music-job-badge.is-success {
+  color: #8fe2bb;
+  border-color: rgba(143, 226, 187, .3);
+}
+.music-job-badge.is-error {
+  color: #ff9b9b;
+  border-color: rgba(255, 155, 155, .3);
+}
+.music-job-output {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .16);
+  color: var(--text-dim);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .music-studio-content { padding: 24px 16px 36px; }
+  .music-studio-card { padding: 18px; }
+  .music-studio-grid { grid-template-columns: 1fr; }
+  .music-studio-actions { align-items: stretch; }
+  .music-studio-primary { width: 100%; }
+  .topbar { padding-left: 18px; padding-right: 18px; }
+}

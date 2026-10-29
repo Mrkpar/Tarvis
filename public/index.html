@@ -7,7 +7,7 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20261009-1" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20261029-music-studio-1" />  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -207,6 +207,11 @@
       Chat
     </button>
 
+    <button id="music-studio-nav-button" class="nav-button">
+      <span>&#9835;</span>
+      Music Studio
+    </button>
+
     <button id="tarvis-log-nav-button" class="nav-button">
       <span>&#9881;</span>
       Tarvis Log
@@ -372,6 +377,80 @@
     </form>
   </section>
 
+  <section id="music-studio-view" class="music-studio-view" style="display:none;">
+    <header class="topbar">
+      <div>
+        <div class="page-label">MOODTIDE MUSIC</div>
+        <h1>Music Studio.</h1>
+      </div>
+      <div class="system-status"><span class="status-dot"></span> BERRY + SHADOW PIPELINE</div>
+    </header>
+
+    <div class="music-studio-content">
+      <div class="music-studio-intro">
+        <div class="music-studio-kicker">FROM IDEA TO VIDEO</div>
+        <h2>Make something worth listening to.</h2>
+        <p>Describe the sound you want. Tarvis plans varied prompts, generates the tracks with Brev.ai, then assembles the audio and renders a mood-matched MP4 on Shadow.</p>
+      </div>
+
+      <form id="music-studio-form" class="music-studio-card">
+        <div class="music-studio-field">
+          <label for="music-request">Music style and mood</label>
+          <textarea id="music-request" name="request" rows="4" maxlength="1200" required placeholder="e.g. cinematic dark ambient for a rainy night drive, deep synths, distant thunder, slow evolving textures, no vocals"></textarea>
+          <div class="music-studio-help">Describe the sound, energy, instruments and atmosphere. Tarvis will vary the prompts while keeping the playlist coherent.</div>
+        </div>
+
+        <div class="music-studio-grid">
+          <div class="music-studio-field">
+            <label for="music-visual-mood">Visual theme</label>
+            <select id="music-visual-mood" name="mood">
+              <option value="auto">Match the music automatically</option>
+              <option value="rain and lightning">Rain and lightning</option>
+              <option value="ocean at night">Ocean at night</option>
+              <option value="deep space">Deep space</option>
+              <option value="sunset horizon">Sunset horizon</option>
+              <option value="dark neon city">Dark neon city</option>
+              <option value="misty forest">Misty forest</option>
+            </select>
+          </div>
+          <div class="music-studio-field">
+            <label for="music-duration">Playlist length</label>
+            <select id="music-duration" name="durationMinutes">
+              <option value="60">About 60 minutes</option>
+              <option value="30">About 30 minutes</option>
+              <option value="90">About 90 minutes</option>
+              <option value="120">About 2 hours</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="music-studio-check">
+          <input id="music-test-mode" name="testMode" type="checkbox" checked />
+          <span><strong>Test run first</strong><small>Generate 2 prompts / 4 songs (about 12 minutes) before spending credits on a full playlist.</small></span>
+        </label>
+
+        <label class="music-studio-check">
+          <input id="music-instrumental" name="instrumental" type="checkbox" checked />
+          <span><strong>Instrumental music</strong><small>Ask Brev.ai to generate music without vocals.</small></span>
+        </label>
+
+        <div class="music-studio-actions">
+          <button id="music-create-button" type="submit" class="control-button music-studio-primary"><span class="control-icon">&#9654;</span><span>Create music video</span></button>
+          <span class="music-studio-note">This uses Brev.ai credits. Nothing is uploaded to YouTube.</span>
+        </div>
+      </form>
+
+      <section class="music-studio-card music-studio-progress-card" aria-live="polite">
+        <div class="music-studio-progress-heading">
+          <div><div class="card-label">GENERATION PIPELINE</div><h2 id="music-job-title">Ready when you are.</h2></div>
+          <span id="music-job-badge" class="music-job-badge">IDLE</span>
+        </div>
+        <p id="music-job-message" class="music-studio-help">Your job status and output locations will appear here.</p>
+        <div id="music-job-output" class="music-job-output" hidden></div>
+      </section>
+    </div>
+  </section>
+
   <section id="tarvis-log-view" class="tarvis-log-view" style="display: none;">
     <header class="topbar">
       <div>
@@ -513,7 +592,7 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20261009-1"></script>
+<script src="app.js?v=20261029-music-studio-1"></script>
 <script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
 
