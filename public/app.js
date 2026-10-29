@@ -1363,6 +1363,8 @@ if (shadowAwakeButton) {
 const homeNavButton = document.getElementById("home-nav-button");
 const chatNavButton = document.getElementById("chat-nav-button");
 const codyLogNavButton = document.getElementById("tarvis-log-nav-button");
+const musicStudioNavButton = document.getElementById("music-studio-nav-button");
+const musicStudioView = document.getElementById("music-studio-view");
 const settingsNavButton = document.getElementById("settings-nav-button");
 const notesView = document.getElementById("notes-view");
 const notesNavButton = document.getElementById("notes-nav-button");
@@ -1665,6 +1667,7 @@ function clearCodyLogView() {
 
 function showHome() {
   stopCodyLogPolling();
+  if (musicStudioView) musicStudioView.style.display = "none";
   if (homeView) homeView.style.display = "block";
   if (chatView) chatView.style.display = "none";
   if (codyLogView) codyLogView.style.display = "none";
@@ -1676,10 +1679,12 @@ function showHome() {
   if (codyLogNavButton) codyLogNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.remove("active");
   if (notesNavButton) notesNavButton.classList.remove("active");
+  if (musicStudioNavButton) musicStudioNavButton.classList.remove("active");
 }
 
 function showChat() {
   stopCodyLogPolling();
+  if (musicStudioView) musicStudioView.style.display = "none";
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "flex";
   if (codyLogView) codyLogView.style.display = "none";
@@ -1691,6 +1696,7 @@ function showChat() {
   if (codyLogNavButton) codyLogNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.remove("active");
   if (notesNavButton) notesNavButton.classList.remove("active");
+  if (musicStudioNavButton) musicStudioNavButton.classList.remove("active");
 
   const messageInput = document.getElementById("message-input");
   if (messageInput) messageInput.focus();
@@ -1706,6 +1712,7 @@ function showChat() {
 }
 
 function showCodyLog() {
+  if (musicStudioView) musicStudioView.style.display = "none";
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "none";
   if (codyLogView) codyLogView.style.display = "flex";
@@ -1717,6 +1724,7 @@ function showCodyLog() {
   if (codyLogNavButton) codyLogNavButton.classList.add("active");
   if (notesNavButton) notesNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.remove("active");
+  if (musicStudioNavButton) musicStudioNavButton.classList.remove("active");
 
   startCodyLogPolling();
 }
@@ -1732,6 +1740,130 @@ if (chatNavButton) {
 if (codyLogNavButton) {
   codyLogNavButton.addEventListener("click", showCodyLog);
 }
+const musicStudioForm = document.getElementById("music-studio-form");
+const musicCreateButton = document.getElementById("music-create-button");
+const musicJobTitle = document.getElementById("music-job-title");
+const musicJobBadge = document.getElementById("music-job-badge");
+const musicJobMessage = document.getElementById("music-job-message");
+const musicJobOutput = document.getElementById("music-job-output");
+let musicJobPollTimer = null;
+let musicJobBusy = false;
+
+function setMusicJobBusy(busy) {
+  musicJobBusy = busy;
+  if (musicCreateButton) {
+    musicCreateButton.disabled = busy;
+    musicCreateButton.querySelector("span:last-child").textContent = busy ? "Creating video..." : "Create music video";
+  }
+}
+
+function renderMusicJob(job) {
+  if (!job) return;
+  const status = String(job.status || "idle").toUpperCase();
+  if (musicJobBadge) {
+    musicJobBadge.textContent = status;
+    musicJobBadge.className = "music-job-badge" + (status === "COMPLETED" ? " is-success" : status === "FAILED" ? " is-error" : status === "RUNNING" ? " is-running" : "");
+  }
+  if (musicJobTitle) {
+    musicJobTitle.textContent = status === "RUNNING" ? "Tarvis is working on your video." :
+      status === "COMPLETED" ? "Your music video is ready." :
+      status === "FAILED" ? "The run did not finish." : "Ready when you are.";
+  }
+  if (musicJobMessage) musicJobMessage.textContent = job.message || job.error || "Your job status will appear here.";
+  if (musicJobOutput) {
+    const lines = [];
+    if (job.result?.outputFile) lines.push("MP4: " + job.result.outputFile);
+    if (job.result?.audioFile) lines.push("Audio: " + job.result.audioFile);
+    if (job.result?.shadowProjectDirectory) lines.push("Project: " + job.result.shadowProjectDirectory);
+    if (job.result?.promptCount) lines.push("Prompts: " + job.result.promptCount + " · Expected songs: " + job.result.expectedSongs);
+    if (job.error) lines.push(job.error);
+    musicJobOutput.textContent = lines.join("\n");
+    musicJobOutput.hidden = lines.length === 0;
+  }
+  setMusicJobBusy(job.status === "running");
+}
+
+async function refreshMusicJob(jobId) {
+  if (!auth.currentUser || !jobId) return;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/music/studio/jobs/" + encodeURIComponent(jobId), {
+      headers: { "Authorization": "Bearer " + token }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read music job status.");
+    renderMusicJob(data.job);
+    if (data.job.status !== "running") {
+      if (musicJobPollTimer) clearInterval(musicJobPollTimer);
+      musicJobPollTimer = null;
+    }
+  } catch (error) {
+    if (musicJobMessage) musicJobMessage.textContent = "Could not refresh job status: " + error.message;
+  }
+}
+
+if (musicStudioNavButton) {
+  musicStudioNavButton.addEventListener("click", () => {
+    stopCodyLogPolling();
+    if (homeView) homeView.style.display = "none";
+    if (chatView) chatView.style.display = "none";
+    if (codyLogView) codyLogView.style.display = "none";
+    if (settingsView) settingsView.style.display = "none";
+    if (notesView) notesView.style.display = "none";
+    if (musicStudioView) musicStudioView.style.display = "block";
+    [homeNavButton, chatNavButton, codyLogNavButton, settingsNavButton, notesNavButton].forEach(button => button?.classList.remove("active"));
+    musicStudioNavButton.classList.add("active");
+  });
+}
+
+if (musicStudioForm) {
+  musicStudioForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (musicJobBusy) return;
+    const request = document.getElementById("music-request")?.value.trim();
+    if (!request) {
+      if (musicJobMessage) musicJobMessage.textContent = "Describe the music you want first.";
+      return;
+    }
+    const testMode = Boolean(document.getElementById("music-test-mode")?.checked);
+    if (!testMode && !window.confirm("A full playlist run uses significantly more Brev.ai credits. Start the full generation?")) return;
+    if (!window.confirm(testMode
+      ? "Start the test run? Tarvis will generate two Brev.ai prompts (normally four songs), use credits, and render an MP4 on Shadow."
+      : "Start the full music video generation? This will use Brev.ai credits and render an MP4. Nothing will be uploaded to YouTube.")) return;
+
+    try {
+      setMusicJobBusy(true);
+      if (musicJobBadge) { musicJobBadge.textContent = "STARTING"; musicJobBadge.className = "music-job-badge is-running"; }
+      if (musicJobTitle) musicJobTitle.textContent = "Starting your music project...";
+      if (musicJobMessage) musicJobMessage.textContent = "Submitting the request to Tarvis on Berry.";
+      if (musicJobOutput) { musicJobOutput.textContent = ""; musicJobOutput.hidden = true; }
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(API_BASE_URL + "/music/studio/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({
+          request,
+          mood: document.getElementById("music-visual-mood")?.value || "auto",
+          durationMinutes: Number(document.getElementById("music-duration")?.value || 60),
+          testMode,
+          instrumental: Boolean(document.getElementById("music-instrumental")?.checked),
+          private: true
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not start music generation.");
+      renderMusicJob(data.job);
+      if (musicJobPollTimer) clearInterval(musicJobPollTimer);
+      musicJobPollTimer = setInterval(() => refreshMusicJob(data.job.id), 2500);
+    } catch (error) {
+      setMusicJobBusy(false);
+      if (musicJobBadge) { musicJobBadge.textContent = "FAILED"; musicJobBadge.className = "music-job-badge is-error"; }
+      if (musicJobTitle) musicJobTitle.textContent = "Could not start the project.";
+      if (musicJobMessage) musicJobMessage.textContent = error.message;
+    }
+  });
+}
+
 
 if (codyLogRefreshButton) {
   codyLogRefreshButton.addEventListener("click", () => {
@@ -1753,6 +1885,7 @@ if (codyLogClearButton) {
 
 function showSettings() {
   stopCodyLogPolling();
+  if (musicStudioView) musicStudioView.style.display = "none";
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "none";
   if (codyLogView) codyLogView.style.display = "none";
@@ -1764,6 +1897,7 @@ function showSettings() {
   if (codyLogNavButton) codyLogNavButton.classList.remove("active");
   if (settingsNavButton) settingsNavButton.classList.add("active");
   if (notesNavButton) notesNavButton.classList.remove("active");
+  if (musicStudioNavButton) musicStudioNavButton.classList.remove("active");
 
   updateDeploymentStatus();
 }
