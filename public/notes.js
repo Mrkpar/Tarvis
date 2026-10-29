@@ -266,6 +266,10 @@ function selectNote(noteId) {
 
 function showNotes() {
   if (!notesAreAvailable()) return;
+  const musicStudioView = document.getElementById("music-studio-view");
+  const musicStudioNavButton = document.getElementById("music-studio-nav-button");
+  if (musicStudioView) musicStudioView.style.display = "none";
+  musicStudioNavButton?.classList.remove("active");
 
   if (homeView) homeView.style.display = "none";
   if (chatView) chatView.style.display = "none";
