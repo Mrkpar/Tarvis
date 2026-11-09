@@ -1309,9 +1309,9 @@ const PHYSIOKERT_REPOSITORY = process.env.TARVIS_PHYSIOKERT_REPOSITORY || "Mrkpa
 const PHYSIOKERT_WORKFLOW = process.env.TARVIS_PHYSIOKERT_WORKFLOW || "deploy.yml";
 
 function getPhysiokertGitHubHeaders() {
-  const token = process.env.TARVIS_GITHUB_TOKEN;
+  const token = process.env.TARVIS_PHYSIOKERT_GITHUB_TOKEN;
   if (!token) {
-    const error = new Error("Physiokert remote deployment is not configured on Berry. Set TARVIS_GITHUB_TOKEN.");
+    const error = new Error("Physiokert remote deployment is not configured on Berry. Set TARVIS_PHYSIOKERT_GITHUB_TOKEN.");
     error.statusCode = 503;
     throw error;
   }
