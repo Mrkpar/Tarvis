@@ -1307,6 +1307,7 @@ app.get(
 // or Berry being connected to the Physiokert source checkout.
 const PHYSIOKERT_REPOSITORY = process.env.TARVIS_PHYSIOKERT_REPOSITORY || "Mrkpar/physiokert";
 const PHYSIOKERT_WORKFLOW = process.env.TARVIS_PHYSIOKERT_WORKFLOW || "deploy.yml";
+let physiokertDeploymentRequestedAt = null;
 
 function getPhysiokertGitHubHeaders() {
   const token = process.env.TARVIS_PHYSIOKERT_GITHUB_TOKEN;
@@ -1358,6 +1359,7 @@ app.post(
 
       const headers = getPhysiokertGitHubHeaders();
       const dispatchUrl = `https://api.github.com/repos/${PHYSIOKERT_REPOSITORY}/actions/workflows/${PHYSIOKERT_WORKFLOW}/dispatches`;
+      physiokertDeploymentRequestedAt = new Date();
       const response = await fetch(dispatchUrl, {
         method: "POST",
         headers,
@@ -1366,6 +1368,7 @@ app.post(
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
+        physiokertDeploymentRequestedAt = null;
         const error = new Error(data.message || `GitHub rejected the deployment request (HTTP ${response.status}).`);
         error.statusCode = response.status === 401 || response.status === 403 ? 503 : 502;
         throw error;
@@ -1391,6 +1394,10 @@ app.get(
     try {
       const runs = await getPhysiokertWorkflowRuns();
       const run = runs[0];
+
+      if (physiokertDeploymentRequestedAt && (!run || new Date(run.created_at).getTime() < physiokertDeploymentRequestedAt.getTime())) {
+        return res.json({ state: "running", status: "queued", message: "GitHub accepted the request. Waiting for the new workflow run to appear..." });
+      }
 
       if (!run) {
         return res.json({ state: "idle", message: "No Physiokert deployment has run yet." });
