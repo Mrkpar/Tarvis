@@ -1301,6 +1301,134 @@ app.get(
   }
 );
 
+/* ===== PHYSIOKERT CLOUD DEPLOYMENT ===== */
+
+// This workflow runs on GitHub-hosted runners. It does not depend on Shadow
+// or Berry being connected to the Physiokert source checkout.
+const PHYSIOKERT_REPOSITORY = process.env.TARVIS_PHYSIOKERT_REPOSITORY || "Mrkpar/physiokert";
+const PHYSIOKERT_WORKFLOW = process.env.TARVIS_PHYSIOKERT_WORKFLOW || "deploy.yml";
+
+function getPhysiokertGitHubHeaders() {
+  const token = process.env.TARVIS_GITHUB_TOKEN;
+  if (!token) {
+    const error = new Error("Physiokert remote deployment is not configured on Berry. Set TARVIS_GITHUB_TOKEN.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  return {
+    "Accept": "application/vnd.github+json",
+    "Authorization": `Bearer ${token}`,
+    "X-GitHub-Api-Version": "2022-11-28",
+    "Content-Type": "application/json",
+  };
+}
+
+async function getPhysiokertWorkflowRuns() {
+  const headers = getPhysiokertGitHubHeaders();
+  const url = `https://api.github.com/repos/${PHYSIOKERT_REPOSITORY}/actions/workflows/${PHYSIOKERT_WORKFLOW}/runs?branch=main&per_page=5`;
+  const response = await fetch(url, { headers, cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const error = new Error(data.message || `GitHub returned HTTP ${response.status} while checking Physiokert deployment status.`);
+    error.statusCode = response.status === 401 || response.status === 403 ? 503 : 502;
+    throw error;
+  }
+
+  return Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+}
+
+app.post(
+  "/admin/physiokert/deploy",
+  requireAuth,
+  requireOwner,
+  async (req, res) => {
+    try {
+      const runs = await getPhysiokertWorkflowRuns();
+      const activeRun = runs.find((run) => ["queued", "in_progress"].includes(run.status));
+
+      if (activeRun) {
+        return res.status(409).json({
+          error: "A Physiokert deployment is already running.",
+          runUrl: activeRun.html_url || null,
+          runNumber: activeRun.run_number || null,
+        });
+      }
+
+      const headers = getPhysiokertGitHubHeaders();
+      const dispatchUrl = `https://api.github.com/repos/${PHYSIOKERT_REPOSITORY}/actions/workflows/${PHYSIOKERT_WORKFLOW}/dispatches`;
+      const response = await fetch(dispatchUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ ref: "main" }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const error = new Error(data.message || `GitHub rejected the deployment request (HTTP ${response.status}).`);
+        error.statusCode = response.status === 401 || response.status === 403 ? 503 : 502;
+        throw error;
+      }
+
+      return res.status(202).json({
+        success: true,
+        state: "queued",
+        message: "Physiokert deployment queued on GitHub. This runs independently of Shadow and Berry.",
+      });
+    } catch (error) {
+      console.error("[PHYSIOKERT DEPLOY START]", error);
+      return res.status(error.statusCode || 502).json({ error: error.message });
+    }
+  }
+);
+
+app.get(
+  "/admin/physiokert/deploy/status",
+  requireAuth,
+  requireOwner,
+  async (req, res) => {
+    try {
+      const runs = await getPhysiokertWorkflowRuns();
+      const run = runs[0];
+
+      if (!run) {
+        return res.json({ state: "idle", message: "No Physiokert deployment has run yet." });
+      }
+
+      const state = ["queued", "in_progress"].includes(run.status)
+        ? "running"
+        : run.conclusion === "success"
+          ? "completed"
+          : run.conclusion === "failure" || run.conclusion === "cancelled" || run.conclusion === "timed_out"
+            ? "failed"
+            : "idle";
+
+      return res.json({
+        state,
+        status: run.status || null,
+        conclusion: run.conclusion || null,
+        runNumber: run.run_number || null,
+        runUrl: run.html_url || null,
+        branch: run.head_branch || "main",
+        commit: String(run.head_sha || "").slice(0, 7),
+        createdAt: run.created_at || null,
+        updatedAt: run.updated_at || null,
+        message: state === "running"
+          ? "Physiokert deployment is running on GitHub."
+          : state === "completed"
+            ? "Physiokert was deployed successfully."
+            : state === "failed"
+              ? `Physiokert deployment ${run.conclusion || "failed"}.`
+              : "Ready for deployment.",
+      });
+    } catch (error) {
+      console.error("[PHYSIOKERT DEPLOY STATUS]", error);
+      return res.status(error.statusCode || 502).json({ error: error.message });
+    }
+  }
+);
+
 const DEPLOYMENT_METADATA_FILE = require("path").join(require("os").homedir(), ".tarvis", "component-deployments.json");
 
 function readDeploymentMetadata() {
