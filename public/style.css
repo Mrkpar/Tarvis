@@ -3857,3 +3857,18 @@ Fixed desktop application viewport
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Physiokert remote deployment link */
+.deployment-run-link {
+  display: inline-block;
+  margin-top: 13px;
+  color: var(--blue-bright);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.deployment-run-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
