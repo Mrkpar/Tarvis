@@ -1368,6 +1368,7 @@ const notesView = document.getElementById("notes-view");
 const notesNavButton = document.getElementById("notes-nav-button");
 const settingsView = document.getElementById("settings-view");
 const ownerDeploymentSection = document.getElementById("owner-deployment-section");
+const physiokertDeploymentSection = document.getElementById("physiokert-deployment-section");
 const ownerDevelopmentSection = document.getElementById("owner-development-section");
 const developmentStatus = document.getElementById("development-status");
 const developmentOutput = document.getElementById("development-output");
@@ -1766,6 +1767,7 @@ function showSettings() {
   if (notesNavButton) notesNavButton.classList.remove("active");
 
   updateDeploymentStatus();
+  updatePhysiokertDeploymentStatus();
 }
 
 if (settingsNavButton) {
@@ -1881,6 +1883,125 @@ if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => {
     runDeploymentAction("all");
   }
 });
+
+const physiokertDeploymentStatus = document.getElementById("physiokert-deployment-status");
+const physiokertDeploymentOutput = document.getElementById("physiokert-deployment-output");
+const physiokertDeployButton = document.getElementById("physiokert-deploy-button");
+const physiokertDeploymentRefreshButton = document.getElementById("physiokert-deployment-refresh-button");
+const physiokertDeploymentRunLink = document.getElementById("physiokert-deployment-run-link");
+
+function setPhysiokertDeploymentBusy(busy) {
+  if (physiokertDeployButton) physiokertDeployButton.disabled = busy;
+  if (physiokertDeploymentRefreshButton) physiokertDeploymentRefreshButton.disabled = busy;
+}
+
+function renderPhysiokertDeploymentStatus(data) {
+  if (!physiokertDeploymentStatus) return;
+
+  const state = String(data?.state || "idle").toLowerCase();
+  physiokertDeploymentStatus.textContent =
+    data?.message ||
+    (state === "running" ? "Physiokert deployment is running on GitHub." :
+      state === "completed" ? "Physiokert was deployed successfully." :
+      state === "failed" ? "Physiokert deployment failed." : "Ready for deployment.");
+
+  if (physiokertDeploymentOutput) {
+    const details = [];
+    if (data?.runNumber) details.push("GitHub Actions run #" + data.runNumber);
+    if (data?.branch) details.push("Branch: " + data.branch);
+    if (data?.commit) details.push("Commit: " + data.commit);
+    if (data?.conclusion) details.push("Result: " + data.conclusion);
+    if (data?.createdAt) details.push("Started: " + new Date(data.createdAt).toLocaleString());
+    physiokertDeploymentOutput.textContent = details.join("\n");
+  }
+
+  if (physiokertDeploymentRunLink) {
+    if (data?.runUrl) {
+      physiokertDeploymentRunLink.href = data.runUrl;
+      physiokertDeploymentRunLink.style.display = "inline-block";
+    } else {
+      physiokertDeploymentRunLink.style.display = "none";
+      physiokertDeploymentRunLink.removeAttribute("href");
+    }
+  }
+
+  setPhysiokertDeploymentBusy(state === "running");
+}
+
+async function updatePhysiokertDeploymentStatus() {
+  if (!physiokertDeploymentSection || !tarvisPermissions?.owner || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/physiokert/deploy/status", {
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store"
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read Physiokert deployment status.");
+    renderPhysiokertDeploymentStatus(data);
+  } catch (error) {
+    console.error("Physiokert deployment status error:", error);
+    if (physiokertDeploymentStatus) {
+      physiokertDeploymentStatus.textContent = "Remote deployment unavailable: " + error.message;
+    }
+    setPhysiokertDeploymentBusy(false);
+  }
+}
+
+async function runPhysiokertDeployment() {
+  if (!auth.currentUser || !tarvisPermissions?.owner) return;
+
+  if (!window.confirm("Build and publish the latest Physiokert main branch to its live Firebase Hosting project?")) {
+    return;
+  }
+
+  try {
+    setPhysiokertDeploymentBusy(true);
+    if (physiokertDeploymentStatus) {
+      physiokertDeploymentStatus.textContent = "Sending deployment request to GitHub...";
+    }
+    if (physiokertDeploymentOutput) physiokertDeploymentOutput.textContent = "";
+
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/physiokert/deploy", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not start Physiokert deployment.");
+
+    if (physiokertDeploymentStatus) {
+      physiokertDeploymentStatus.textContent = data.message || "Deployment queued on GitHub.";
+    }
+
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      await updatePhysiokertDeploymentStatus();
+      const state = String(physiokertDeploymentStatus?.textContent || "").toLowerCase();
+      if (state.includes("successfully") || state.includes("failed") || state.includes("cancelled")) break;
+    }
+  } catch (error) {
+    console.error("Physiokert deployment error:", error);
+    if (physiokertDeploymentStatus) {
+      physiokertDeploymentStatus.textContent = "Deployment could not be started: " + error.message;
+    }
+    setPhysiokertDeploymentBusy(false);
+  } finally {
+    await updatePhysiokertDeploymentStatus();
+  }
+}
+
+if (physiokertDeployButton) {
+  physiokertDeployButton.addEventListener("click", runPhysiokertDeployment);
+}
+if (physiokertDeploymentRefreshButton) {
+  physiokertDeploymentRefreshButton.addEventListener("click", updatePhysiokertDeploymentStatus);
+}
 
 function setDevelopmentBusy(busy) {
   developmentButtons.forEach((button) => {
@@ -2123,6 +2244,11 @@ function applyPermissionsToUI() {
   /* OWNER DEPLOYMENT CONTROLS */
   if (ownerDeploymentSection) {
     ownerDeploymentSection.style.display =
+      tarvisPermissions?.owner === true ? "" : "none";
+  }
+
+  if (physiokertDeploymentSection) {
+    physiokertDeploymentSection.style.display =
       tarvisPermissions?.owner === true ? "" : "none";
   }
 
