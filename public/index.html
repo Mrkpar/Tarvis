@@ -472,6 +472,24 @@
           <button type="button" class="control-button tarvis-log-action deployment-primary" id="deployment-all-button">Pull + Deploy + Restart</button>
         </div>
       </section>
+
+      <section id="physiokert-deployment-section" class="settings-card" style="display:none;">
+        <div class="settings-card-label">REMOTE WEBSITE</div>
+        <h2>Physiokert Deployment</h2>
+        <p class="settings-description">
+          Build the latest <strong>main</strong> branch from GitHub and publish it to the Physiokert Firebase website.
+          This runs entirely in GitHub Actions — no PC or Shadow session needs to be online.
+        </p>
+
+        <div class="deployment-status" id="physiokert-deployment-status">Checking GitHub deployment status...</div>
+        <pre class="deployment-output" id="physiokert-deployment-output"></pre>
+
+        <div class="deployment-actions">
+          <button type="button" class="control-button tarvis-log-action" id="physiokert-deployment-refresh-button">Refresh Status</button>
+          <button type="button" class="control-button tarvis-log-action deployment-primary" id="physiokert-deploy-button">Deploy Physiokert</button>
+        </div>
+        <a id="physiokert-deployment-run-link" class="deployment-run-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">View GitHub Actions run</a>
+      </section>
     </div>
   </section>
 </main>
