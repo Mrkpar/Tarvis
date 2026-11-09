@@ -1940,12 +1940,14 @@ async function updatePhysiokertDeploymentStatus() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not read Physiokert deployment status.");
     renderPhysiokertDeploymentStatus(data);
+    return data;
   } catch (error) {
     console.error("Physiokert deployment status error:", error);
     if (physiokertDeploymentStatus) {
       physiokertDeploymentStatus.textContent = "Remote deployment unavailable: " + error.message;
     }
     setPhysiokertDeploymentBusy(false);
+    return null;
   }
 }
 
@@ -1981,9 +1983,8 @@ async function runPhysiokertDeployment() {
 
     for (let attempt = 0; attempt < 90; attempt += 1) {
       await new Promise(resolve => setTimeout(resolve, 3000));
-      await updatePhysiokertDeploymentStatus();
-      const state = String(physiokertDeploymentStatus?.textContent || "").toLowerCase();
-      if (state.includes("successfully") || state.includes("failed") || state.includes("cancelled")) break;
+      const status = await updatePhysiokertDeploymentStatus();
+      if (!status || ["completed", "failed"].includes(status.state)) break;
     }
   } catch (error) {
     console.error("Physiokert deployment error:", error);
