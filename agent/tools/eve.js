@@ -44,6 +44,11 @@ function saveTokenFile(current, accessToken, refreshToken, region) {
     ...(current || {}),
     accessToken,
     refreshToken,
+    data: {
+      ...(current?.data || {}),
+      accessToken,
+      refreshToken,
+    },
     region: region || current?.region || EWE_LINK_REGION,
   };
 
@@ -88,11 +93,18 @@ function makeNonce() {
   return result;
 }
 
-async function requestEweLink(method, endpoint, body, accessToken, region) {
+async function requestEweLink(
+  method,
+  endpoint,
+  body,
+  accessToken,
+  region,
+  authType = "Bearer"
+) {
   const response = await fetch(`${getBaseUrlForRegion(region)}${endpoint}`, {
     method,
     headers: {
-      Authorization: `Bearer ${accessToken}`,
+      Authorization: `${authType} ${accessToken}`,
       "X-CK-Nonce": makeNonce(),
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
@@ -137,7 +149,8 @@ async function refreshAccessToken(auth) {
     "/v2/user/refresh",
     { rt: auth.refreshToken },
     auth.accessToken,
-    auth.region
+    auth.region,
+    "Token"
   );
 
   const data = result?.data || {};
@@ -182,7 +195,12 @@ async function eWeLinkRequest(method, endpoint, body = null) {
     auth.region
   );
 
-  if (response.result?.error === 401 || response.httpStatus === 401) {
+  if (
+    response.result?.error === 401 ||
+    response.result?.error === 402 ||
+    response.httpStatus === 401 ||
+    response.httpStatus === 402
+  ) {
     auth = await refreshAccessToken(auth);
 
     response = await requestEweLink(
