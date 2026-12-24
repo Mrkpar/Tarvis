@@ -473,6 +473,24 @@
         </div>
       </section>
 
+      <section id="csaladkonyv-deployment-section" class="settings-card" style="display:none;">
+        <div class="settings-card-label">REMOTE WEBSITE</div>
+        <h2>Családkönyv Deployment</h2>
+        <p class="settings-description">
+          Build the latest <strong>main</strong> branch from GitHub and publish it to the Családkönyv Firebase website.
+          This runs entirely in GitHub Actions — no PC or Shadow session needs to be online.
+        </p>
+
+        <div class="deployment-status" id="csaladkonyv-deployment-status">Checking GitHub deployment status...</div>
+        <pre class="deployment-output" id="csaladkonyv-deployment-output"></pre>
+
+        <div class="deployment-actions">
+          <button type="button" class="control-button tarvis-log-action" id="csaladkonyv-deployment-refresh-button">Refresh Status</button>
+          <button type="button" class="control-button tarvis-log-action deployment-primary" id="csaladkonyv-deploy-button">Deploy Családkönyv</button>
+        </div>
+        <a id="csaladkonyv-deployment-run-link" class="deployment-run-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">View GitHub Actions run</a>
+      </section>
+
       <section id="physiokert-deployment-section" class="settings-card" style="display:none;">
         <div class="settings-card-label">REMOTE WEBSITE</div>
         <h2>Physiokert Deployment</h2>
