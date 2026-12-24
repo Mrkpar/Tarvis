@@ -1369,6 +1369,7 @@ const notesNavButton = document.getElementById("notes-nav-button");
 const settingsView = document.getElementById("settings-view");
 const ownerDeploymentSection = document.getElementById("owner-deployment-section");
 const physiokertDeploymentSection = document.getElementById("physiokert-deployment-section");
+const csaladkonyvDeploymentSection = document.getElementById("csaladkonyv-deployment-section");
 const ownerDevelopmentSection = document.getElementById("owner-development-section");
 const developmentStatus = document.getElementById("development-status");
 const developmentOutput = document.getElementById("development-output");
@@ -2004,6 +2005,126 @@ if (physiokertDeploymentRefreshButton) {
   physiokertDeploymentRefreshButton.addEventListener("click", updatePhysiokertDeploymentStatus);
 }
 
+const csaladkonyvDeploymentStatus = document.getElementById("csaladkonyv-deployment-status");
+const csaladkonyvDeploymentOutput = document.getElementById("csaladkonyv-deployment-output");
+const csaladkonyvDeployButton = document.getElementById("csaladkonyv-deploy-button");
+const csaladkonyvDeploymentRefreshButton = document.getElementById("csaladkonyv-deployment-refresh-button");
+const csaladkonyvDeploymentRunLink = document.getElementById("csaladkonyv-deployment-run-link");
+
+function setCsaladkonyvDeploymentBusy(busy) {
+  if (csaladkonyvDeployButton) csaladkonyvDeployButton.disabled = busy;
+  if (csaladkonyvDeploymentRefreshButton) csaladkonyvDeploymentRefreshButton.disabled = busy;
+}
+
+function renderCsaladkonyvDeploymentStatus(data) {
+  if (!csaladkonyvDeploymentStatus) return;
+
+  const state = String(data?.state || "idle").toLowerCase();
+  csaladkonyvDeploymentStatus.textContent =
+    data?.message ||
+    (state === "running" ? "Csaladkonyv deployment is running on GitHub." :
+      state === "completed" ? "Csaladkonyv was deployed successfully." :
+      state === "failed" ? "Csaladkonyv deployment failed." : "Ready for deployment.");
+
+  if (csaladkonyvDeploymentOutput) {
+    const details = [];
+    if (data?.runNumber) details.push("GitHub Actions run #" + data.runNumber);
+    if (data?.branch) details.push("Branch: " + data.branch);
+    if (data?.commit) details.push("Commit: " + data.commit);
+    if (data?.conclusion) details.push("Result: " + data.conclusion);
+    if (data?.createdAt) details.push("Started: " + new Date(data.createdAt).toLocaleString());
+    csaladkonyvDeploymentOutput.textContent = details.join("\n");
+  }
+
+  if (csaladkonyvDeploymentRunLink) {
+    if (data?.runUrl) {
+      csaladkonyvDeploymentRunLink.href = data.runUrl;
+      csaladkonyvDeploymentRunLink.style.display = "inline-block";
+    } else {
+      csaladkonyvDeploymentRunLink.style.display = "none";
+      csaladkonyvDeploymentRunLink.removeAttribute("href");
+    }
+  }
+
+  setCsaladkonyvDeploymentBusy(state === "running");
+}
+
+async function updateCsaladkonyvDeploymentStatus() {
+  if (!csaladkonyvDeploymentSection || !tarvisPermissions?.owner || !auth.currentUser) return;
+
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/csaladkonyv/deploy/status", {
+      headers: { "Authorization": "Bearer " + token },
+      cache: "no-store"
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not read Csaladkonyv deployment status.");
+    renderCsaladkonyvDeploymentStatus(data);
+    return data;
+  } catch (error) {
+    console.error("Csaladkonyv deployment status error:", error);
+    if (csaladkonyvDeploymentStatus) {
+      csaladkonyvDeploymentStatus.textContent = "Remote deployment unavailable: " + error.message;
+    }
+    setCsaladkonyvDeploymentBusy(false);
+    return null;
+  }
+}
+
+async function runCsaladkonyvDeployment() {
+  if (!auth.currentUser || !tarvisPermissions?.owner) return;
+
+  if (!window.confirm("Build and publish the latest Csaladkonyv main branch to its live Firebase Hosting project?")) {
+    return;
+  }
+
+  try {
+    setCsaladkonyvDeploymentBusy(true);
+    if (csaladkonyvDeploymentStatus) {
+      csaladkonyvDeploymentStatus.textContent = "Sending deployment request to GitHub...";
+    }
+    if (csaladkonyvDeploymentOutput) csaladkonyvDeploymentOutput.textContent = "";
+
+    const token = await auth.currentUser.getIdToken();
+    const response = await fetch(API_BASE_URL + "/admin/csaladkonyv/deploy", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not start Csaladkonyv deployment.");
+
+    if (csaladkonyvDeploymentStatus) {
+      csaladkonyvDeploymentStatus.textContent = data.message || "Deployment queued on GitHub.";
+    }
+
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      const status = await updateCsaladkonyvDeploymentStatus();
+      if (!status || ["completed", "failed"].includes(status.state)) break;
+    }
+  } catch (error) {
+    console.error("Csaladkonyv deployment error:", error);
+    if (csaladkonyvDeploymentStatus) {
+      csaladkonyvDeploymentStatus.textContent = "Deployment could not be started: " + error.message;
+    }
+    setCsaladkonyvDeploymentBusy(false);
+  } finally {
+    await updateCsaladkonyvDeploymentStatus();
+  }
+}
+
+if (csaladkonyvDeployButton) {
+  csaladkonyvDeployButton.addEventListener("click", runCsaladkonyvDeployment);
+}
+if (csaladkonyvDeploymentRefreshButton) {
+  csaladkonyvDeploymentRefreshButton.addEventListener("click", updateCsaladkonyvDeploymentStatus);
+}
+
 function setDevelopmentBusy(busy) {
   developmentButtons.forEach((button) => {
     if (button) button.disabled = busy;
@@ -2250,6 +2371,11 @@ function applyPermissionsToUI() {
 
   if (physiokertDeploymentSection) {
     physiokertDeploymentSection.style.display =
+      tarvisPermissions?.owner === true ? "" : "none";
+  }
+
+  if (csaladkonyvDeploymentSection) {
+    csaladkonyvDeploymentSection.style.display =
       tarvisPermissions?.owner === true ? "" : "none";
   }
 
