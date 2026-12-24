@@ -1440,7 +1440,7 @@ app.get(
 
 // This workflow runs on GitHub-hosted runners. It does not depend on Shadow
 // or Berry being connected to the Csaladkonyv source checkout.
-const CSALADKONYV_REPOSITORY = process.env.TARVIS_CSALADKONYV_REPOSITORY || "Mrkpar/csaladkonyv";
+const CSALADKONYV_REPOSITORY = process.env.TARVIS_CSALADKONYV_REPOSITORY || "Mrkpar/Csaladkonyv";
 const CSALADKONYV_WORKFLOW = process.env.TARVIS_CSALADKONYV_WORKFLOW || "deploy.yml";
 let csaladkonyvDeploymentRequestedAt = null;
 
