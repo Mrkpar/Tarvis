@@ -161,6 +161,11 @@
       done.className = "task-chip is-done";
       done.textContent = "COMPLETED · " + formatDate(task.completedAt);
       meta.appendChild(done);
+    } else if (task.lastCompletedAt) {
+      const lastDone = document.createElement("span");
+      lastDone.className = "task-chip";
+      lastDone.textContent = "LAST COMPLETED · " + formatDate(task.lastCompletedAt);
+      meta.appendChild(lastDone);
     }
     main.appendChild(meta);
 
@@ -300,6 +305,7 @@
           transaction.update(ref, {
             completed: true,
             completedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastCompletedAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             xpAwarded: true
           });
