@@ -117,7 +117,7 @@ function removeDeploymentVersionFile() {
       fs.unlinkSync(DEPLOYMENT_VERSION_FILE);
     }
   } catch (error) {
-    console.warn("[DEPLOYMENT VERSION] Could not remove temporary version file:", error.message);
+    console.warn("[DEPLOYMENT VERSION] Could not remove temporary file:", error.message);
   }
 }
 
@@ -139,14 +139,14 @@ async function deployHosting() {
 
   try {
     const result = await run("firebase", [
-    "deploy",
-    "--only",
-    "hosting",
-    "--project",
-    FIREBASE_PROJECT,
-    "--non-interactive",
-    "-m",
-    "Tarvis owner deployment",
+      "deploy",
+      "--only",
+      "hosting,firestore:rules",
+      "--project",
+      FIREBASE_PROJECT,
+      "--non-interactive",
+      "-m",
+      "Tarvis owner deployment (Hosting + Firestore rules)",
     ], {
       timeout: 15 * 60 * 1000,
       env: {
@@ -154,6 +154,7 @@ async function deployHosting() {
       },
     });
     recordComponentDeployment("web", build);
+    recordComponentDeployment("firestoreRules", build);
     return result;
   } finally {
     removeDeploymentVersionFile();
@@ -207,8 +208,8 @@ async function main() {
     if (action === "hosting" || action === "all") {
       const result = await deployHosting();
       results.push({
-        action: "hosting",
-        output: result.stdout || result.stderr || "Firebase Hosting deployment completed.",
+        action: "hosting+firestore-rules",
+        output: result.stdout || result.stderr || "Firebase Hosting and Firestore rules deployment completed.",
       });
     }
 
