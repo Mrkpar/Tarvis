@@ -284,6 +284,7 @@
     try {
       const ref = taskCollection().doc(task.id);
       if (!task.completed) {
+        let xpGranted = false;
         const awardRef = transactions().doc(task.id);
         const profRef = profileRef();
         const xp = XP_VALUES[task.priority] || 10;
@@ -300,14 +301,15 @@
             completed: true,
             completedAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-            xpAwarded: alreadyAwarded || true
+            xpAwarded: true
           });
           if (!alreadyAwarded) {
+            xpGranted = true;
             transaction.set(awardRef, { taskId: task.id, xp, awardedAt: firebase.firestore.FieldValue.serverTimestamp() });
             transaction.set(profRef, { xp: currentXp + xp, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
           }
         });
-        setFeedback("Mission completed · +" + (task.xpAwarded ? 0 : xp) + " XP");
+        setFeedback(xpGranted ? "Mission completed · +" + xp + " XP" : "Mission completed · XP already awarded");
       } else {
         await ref.update({
           completed: false,
@@ -344,6 +346,8 @@
     if (typeof stopCodyLogPolling === "function") stopCodyLogPolling();
     const ids = ["chat-view", "tarvis-log-view", "notes-view", "settings-view"];
     ids.forEach(id => { const node = $(id); if (node) node.style.display = "none"; });
+    const globalTopbar = document.querySelector(".main-content > .topbar");
+    if (globalTopbar) globalTopbar.style.display = "none";
     const dashboard = document.querySelector(".dashboard");
     if (dashboard) dashboard.style.display = "none";
     view.style.display = "flex";
