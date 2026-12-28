@@ -7,7 +7,9 @@
 
   <title>Tarvis</title>
 
-  <link rel="stylesheet" href="style.css?v=20261009-1" />  <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="style.css?v=20261009-1" />
+  <link rel="stylesheet" href="tasks.css?v=20261228-1" />
+  <link rel="stylesheet" href="login.css" />
 </head>
 
 <body>
@@ -215,6 +217,11 @@
     <button id="notes-nav-button" class="nav-button" style="display:none;">
       <span>&#9998;</span>
       Notes
+    </button>
+
+    <button id="tasks-nav-button" class="nav-button" style="display:none;">
+      <span>&#10003;</span>
+      Tasks
     </button>
 
     <button id="settings-nav-button" class="nav-button">
@@ -429,6 +436,69 @@
     </div>
   </section>
 
+  <section id="tasks-view" class="tasks-view" style="display:none;">
+    <header class="topbar tasks-topbar">
+      <div>
+        <div class="page-label">PERSONAL / PRODUCTIVITY</div>
+        <h1>Mission Control.</h1>
+      </div>
+      <div class="tasks-system-status"><span class="status-dot"></span> PRODUCTIVITY ONLINE</div>
+    </header>
+
+    <div class="tasks-content">
+      <div class="tasks-hero">
+        <div>
+          <div class="tasks-eyebrow">YOUR PERSONAL OPERATIONS CENTRE</div>
+          <h2>Make progress. Every day.</h2>
+          <p>One place for your priorities, deadlines and momentum.</p>
+        </div>
+        <button id="task-create-button" class="control-button task-primary-button" type="button"><span>＋</span> NEW TASK</button>
+      </div>
+
+      <div class="tasks-stat-grid">
+        <article class="tasks-stat-card"><span class="tasks-stat-label">TOTAL TASKS</span><strong id="tasks-total">0</strong><span class="tasks-stat-foot">All recorded missions</span></article>
+        <article class="tasks-stat-card"><span class="tasks-stat-label">ACTIVE</span><strong id="tasks-active">0</strong><span class="tasks-stat-foot">Still in progress</span></article>
+        <article class="tasks-stat-card"><span class="tasks-stat-label">COMPLETED</span><strong id="tasks-completed">0</strong><span class="tasks-stat-foot">Missions accomplished</span></article>
+        <article class="tasks-stat-card tasks-stat-progress"><span class="tasks-stat-label">COMPLETION RATE</span><strong id="tasks-percent">0%</strong><div class="tasks-progress-track"><span id="tasks-progress-fill"></span></div><span class="tasks-stat-foot">Overall progress</span></article>
+      </div>
+
+      <div class="tasks-xp-panel">
+        <div class="tasks-xp-emblem">✦</div>
+        <div class="tasks-xp-main">
+          <div class="tasks-xp-heading"><span id="tasks-level-name">LEVEL 01 · INITIATE</span><strong id="tasks-xp-count">0 XP</strong></div>
+          <div class="tasks-xp-track"><span id="tasks-xp-fill"></span></div>
+          <div class="tasks-xp-caption"><span id="tasks-xp-next">500 XP to next level</span><span id="tasks-xp-total">0 lifetime XP</span></div>
+        </div>
+      </div>
+
+      <section id="task-editor" class="task-editor" hidden>
+        <div class="task-editor-heading"><div><span class="tasks-eyebrow">MISSION DETAILS</span><h2 id="task-editor-title">Create a task</h2></div><button id="task-editor-close" class="task-icon-button" type="button" aria-label="Close editor">×</button></div>
+        <form id="task-form">
+          <label class="task-field"><span>TASK TITLE</span><input id="task-title" maxlength="120" required placeholder="What needs to be done?"></label>
+          <label class="task-field"><span>DESCRIPTION <small>OPTIONAL</small></span><textarea id="task-description" rows="3" maxlength="2000" placeholder="Add context, steps or useful details..."></textarea></label>
+          <div class="task-field-row">
+            <label class="task-field"><span>DEADLINE <small>OPTIONAL</small></span><input id="task-deadline" type="datetime-local"></label>
+            <label class="task-field"><span>PRIORITY</span><select id="task-priority"><option value="normal">Normal · 10 XP</option><option value="medium">Medium · 25 XP</option><option value="important">Important · 50 XP</option><option value="major">Major · 100 XP</option></select></label>
+          </div>
+          <div class="task-editor-actions"><span id="task-form-status" role="status"></span><button id="task-cancel-button" class="control-button" type="button">CANCEL</button><button id="task-save-button" class="control-button task-primary-button" type="submit">SAVE TASK</button></div>
+        </form>
+      </section>
+
+      <div class="tasks-toolbar">
+        <div class="tasks-filter-group" role="group" aria-label="Filter tasks">
+          <button type="button" class="tasks-filter active" data-filter="all">All</button>
+          <button type="button" class="tasks-filter" data-filter="active">Active</button>
+          <button type="button" class="tasks-filter" data-filter="completed">Completed</button>
+          <button type="button" class="tasks-filter" data-filter="overdue">Overdue</button>
+        </div>
+        <input id="tasks-search" class="tasks-search" type="search" placeholder="Search missions..." aria-label="Search tasks">
+      </div>
+
+      <div id="tasks-list" class="tasks-list" aria-live="polite"><div class="tasks-empty">Loading your missions...</div></div>
+      <div id="tasks-feedback" class="tasks-feedback" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
   <section id="settings-view" class="settings-view" style="display: none;">
     <header class="topbar">
       <div>
@@ -552,6 +622,7 @@
 <script src="app.js?v=20261109-1"></script>
 <script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
+<script src="tasks.js?v=20261228-1"></script>
 
 
 </body>
