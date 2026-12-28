@@ -362,6 +362,8 @@
     $(id)?.addEventListener("click", () => {
       view.style.display = "none";
       nav.classList.remove("active");
+      const globalTopbar = document.querySelector(".main-content > .topbar");
+      if (globalTopbar) globalTopbar.style.display = "";
     }, true);
   });
 
