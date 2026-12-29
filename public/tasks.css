@@ -104,3 +104,25 @@
     scrollbar-gutter: stable;
   }
 }
+
+
+/* Match the Tasks scrollbar to the Activity Log and sidebar. */
+@media (min-width: 601px) {
+  .main-content > .tasks-view > .tasks-content {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-bright) transparent;
+  }
+
+  .main-content > .tasks-view > .tasks-content::-webkit-scrollbar {
+    width: 7px;
+  }
+
+  .main-content > .tasks-view > .tasks-content::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .main-content > .tasks-view > .tasks-content::-webkit-scrollbar-thumb {
+    background: var(--border-bright);
+    border-radius: 999px;
+  }
+}
