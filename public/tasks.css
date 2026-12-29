@@ -72,3 +72,35 @@
 .tasks-feedback.is-error{color:#ef998c}
 @media(max-width:900px){.tasks-content{padding:25px 24px 45px}.tasks-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.tasks-content{padding:18px 14px 35px}.tasks-topbar{padding:0 16px}.tasks-system-status{display:none}.tasks-hero{align-items:flex-start;flex-direction:column;padding:21px}.tasks-hero h2{font-size:21px}.tasks-stat-grid{gap:8px}.tasks-stat-card{min-height:105px;padding:14px}.tasks-stat-card strong{font-size:25px}.tasks-xp-panel{padding:14px;gap:11px}.tasks-toolbar{align-items:stretch;flex-direction:column}.tasks-filter-group{width:100%;justify-content:space-between}.tasks-filter{padding:8px 9px}.tasks-search{width:100%}.task-field-row{grid-template-columns:1fr}.task-card{gap:10px;padding:13px}.task-card-actions{flex-direction:column}.task-editor{padding:16px}.task-editor-actions{flex-wrap:wrap}.task-editor-actions #task-form-status{flex-basis:100%}}
+
+
+/* ===== TASKS VIEW SCROLL FIX =====
+   The desktop app shell is viewport-locked and each page must own its
+   scroll region. Keep the Tasks header fixed and let the full content
+   (including the New Task button, editor and task list) scroll below it.
+*/
+@media (min-width: 601px) {
+  .main-content > .tasks-view {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .main-content > .tasks-view > .tasks-topbar {
+    flex: 0 0 auto;
+  }
+
+  .main-content > .tasks-view > .tasks-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
