@@ -148,7 +148,7 @@
     }
     container.innerHTML = devices.map((device) => {
       const name = escapeHtml(device.deviceName || "Android device");
-      const state = device.enabled ? (device.armed ? "ARMED" : "REGISTERED") : "DISABLED";
+      const state = !device.enabled ? "DISABLED" : device.monitoringEnabled === false ? "PAUSED" : (device.armed ? "ARMED" : "REGISTERED");
       const disableAction = device.enabled
         ? '<button type="button" class="george-action-button" data-george-disable="' + escapeHtml(device.deviceId) + '">DISABLE</button>'
         : '<span class="george-device-state">DISABLED</span>';
