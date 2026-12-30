@@ -174,6 +174,9 @@ app.post("/george/events/home", requireAuth, requirePermission("gate"), async (r
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
+    if (config.home.lat === null || config.home.lng === null) {
+      return res.status(409).json({ error: "George home location is not configured." });
+    }
     if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
