@@ -1,0 +1,46 @@
+# George — product architecture
+
+George is a reusable, tenant-scoped arrival automation engine. Tarvis is its first host application, not a hard dependency of the core domain.
+
+## Product boundaries
+
+- server/george/: server-side domain and API module.
+- public/george.*: Tarvis administration UI and map editor; not part of the engine.
+- TarvisPhone: Android location adapter. Other clients can implement the same event contract.
+- HAL/Shelly: one host-specific actuator adapter, invoked through Tarvis's existing Firestore command queue.
+
+## Data model
+
+- george/config: home boundary, exactly three configurable approach zones, global enable switch and schema version.
+- georgeDevices/{uid}_{deviceId}: registered device ownership, enabled/armed state and timestamps. No continuous location history is stored.
+- georgeState/arrival: central command cooldown and last command ID. The transaction is the cross-device deduplication boundary.
+- georgeEvents/{deviceId}_{eventId}: minimal audit outcome (zone, device, outcome and timestamp); no raw coordinates.
+
+## Event contract
+
+1. An authenticated, gate-authorised phone registers a stable random device ID.
+2. On confirmed exit from the home boundary, the phone posts POST /george/events/departed.
+3. On entering one of the configured approach zones, it posts POST /george/events/arrived with a fresh event ID, zone ID and a one-time location fix.
+4. The backend verifies device ownership, enablement, armed state, GPS accuracy and point-in-zone distance.
+5. A Firestore transaction reads device state, physical gate state and the shared cooldown. It creates at most one commands document (action: gate) for the arrival window.
+6. If the gate is already open, its state is unknown, the device is not armed, or the event is duplicated, no open command is queued.
+
+## Security and safety invariants
+
+- Only an owner can edit global map configuration or disable devices.
+- A phone can only submit events for its own registered device.
+- The backend, not the phone or an AI agent, decides whether an arrival event may create a gate command.
+- The gate is never toggled when its physical state is unknown or already open.
+- No raw GPS coordinates are persisted in the event log.
+- Automatic opening is opt-in and remains disabled until all four map points are configured.
+- The shared 60-second cooldown coalesces near-simultaneous arrivals from multiple phones.
+
+## Future agent skill contract
+
+An agentic interface may expose read/configuration tools such as george.get_status, george.list_devices, george.list_zones, george.set_zone and george.set_enabled. These tools should be tenant-scoped and permission-checked.
+
+A future george.request_test tool should only simulate evaluation and return the decision; it must not actuate the gate. There should be no unrestricted natural-language open_gate tool in the George skill. Real arrival actuation remains a deterministic backend decision using authenticated device events and the physical gate state.
+
+## Packaging direction
+
+Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release.
