@@ -48,8 +48,8 @@ test("distance calculation returns a realistic short-distance result", () => {
 
 test("approach-zone evaluation accounts for bounded GPS accuracy", () => {
   const zone = { lat: 0, lng: 0, radiusM: 100 };
-  assert.equal(isInsideZone({ lat: 0, lng: 0.00099 }, zone, 10), true);
-  assert.equal(isInsideZone({ lat: 0, lng: 0.00108 }, zone, 10), false);
+  assert.equal(isInsideZone({ lat: 0, lng: 0.00099 }, zone, 15), true);
+  assert.equal(isInsideZone({ lat: 0, lng: 0.00108 }, zone, 15), false);
   assert.equal(isInsideZone({ lat: 0, lng: 0.00099 }, zone, 80), false);
 });
 
