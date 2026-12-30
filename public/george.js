@@ -149,10 +149,24 @@
     container.innerHTML = devices.map((device) => {
       const name = escapeHtml(device.deviceName || "Android device");
       const state = device.enabled ? (device.armed ? "ARMED" : "REGISTERED") : "DISABLED";
+      const disableAction = device.enabled
+        ? '<button type="button" class="george-action-button" data-george-disable="' + escapeHtml(device.deviceId) + '">DISABLE</button>'
+        : '<span class="george-device-state">DISABLED</span>';
       return '<div class="george-device"><div><strong>' + name + '</strong><small>' +
         (device.lastSeenAt ? "Last seen " + new Date(device.lastSeenAt).toLocaleString() : "Not yet active") +
-        '</small></div><span class="george-device-state">' + state + '</span></div>';
+        '</small></div><span class="george-device-state">' + state + '</span>' + disableAction + '</div>';
     }).join("");
+  }
+
+  async function disableDevice(deviceId) {
+    if (!window.confirm("Disable this phone's George access?")) return;
+    try {
+      await api("/george/devices/" + encodeURIComponent(deviceId) + "/disable", { method: "POST" });
+      await loadData();
+    } catch (error) {
+      $("george-message").textContent = error.message;
+      $("george-message").classList.add("error");
+    }
   }
 
   function renderEvents(events) {
@@ -263,6 +277,10 @@
     $("george-enabled-label").textContent = config.enabled ? "Automatic opening enabled (save to apply)" : "Automatic opening disabled (save to apply)";
   });
   $("george-save").addEventListener("click", saveConfig);
+  $("george-devices").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-george-disable]");
+    if (button) disableDevice(button.dataset.georgeDisable);
+  });
   $("george-refresh").addEventListener("click", loadData);
   choosePin("home");
 })();
