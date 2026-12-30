@@ -37,6 +37,16 @@ app.get("/george/config", requireAuth, requirePermission("gate"), async (req, re
   }
 });
 
+app.get("/george/device/config", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const snapshot = await configRef.get();
+    res.json({ config: snapshot.exists ? georgeNormalizeConfig(snapshot.data()) : GEORGE_DEFAULT_CONFIG });
+  } catch (error) {
+    console.error("[GEORGE DEVICE CONFIG GET]", error);
+    res.status(500).json({ error: "Could not load George configuration." });
+  }
+});
+
 app.put("/george/config", requireAuth, requireOwner, async (req, res) => {
   try {
     const config = georgeNormalizeConfig(req.body);
