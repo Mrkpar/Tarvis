@@ -45,3 +45,11 @@ A future george.request_test tool should only simulate evaluation and return the
 ## Packaging direction
 
 Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release. Each customer deployment must use a distinct GEORGE_TENANT_ID (or an isolated Firebase project) and its own actuator adapter.
+
+## Commercial hardening before external release
+
+- Replace the prototype OpenStreetMap public tile endpoint with a configurable commercial tile provider or a properly operated tile service; do not assume public tiles are an unlimited production API.
+- Add Android Play Integrity/device attestation and event freshness checks before treating device events as a strong access-control signal. GPS coordinates can be spoofed on compromised or developer-configured phones.
+- Add tenant onboarding, billing/licensing, actuator adapters and explicit per-tenant retention policies.
+- Validate the actuator's reported gate state and command completion on real hardware. A queued command is not proof that the physical gate opened.
+- Add integration tests against the Firestore emulator for simultaneous phone arrivals, stale gate state, pending commands and device revocation.
