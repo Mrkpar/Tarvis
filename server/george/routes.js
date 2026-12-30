@@ -169,6 +169,39 @@ app.post("/george/devices/:deviceId/disable", requireAuth, requireOwner, async (
   }
 });
 
+app.post("/george/events/home", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.body?.deviceId || "");
+    const lat = georgeValidCoordinate(req.body?.lat, -90, 90);
+    const lng = georgeValidCoordinate(req.body?.lng, -180, 180);
+    const accuracy = Number(req.body?.accuracy);
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId) || lat === null || lng === null ||
+        !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
+      return res.status(400).json({ error: "Invalid home location." });
+    }
+    const [configSnapshot, deviceSnapshot] = await Promise.all([
+      db.collection("george").doc("config").get(),
+      georgeDeviceRef(req.user.uid, deviceId).get()
+    ]);
+    const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+      return res.status(403).json({ error: "This phone is not registered with George." });
+    }
+    if (georgeDistanceMeters({ lat, lng }, config.home) > config.home.radiusM + Math.min(accuracy, 20)) {
+      return res.status(422).json({ error: "Phone is outside the home boundary." });
+    }
+    await deviceSnapshot.ref.set({
+      armed: false,
+      lastHomeAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      lastSeenAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+    }, { merge: true });
+    res.json({ success: true, armed: false });
+  } catch (error) {
+    console.error("[GEORGE HOME]", error);
+    res.status(500).json({ error: "Could not reset George at home." });
+  }
+});
+
 app.post("/george/events/departed", requireAuth, requirePermission("gate"), async (req, res) => {
   try {
     const deviceId = String(req.body?.deviceId || "");
