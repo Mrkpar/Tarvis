@@ -120,6 +120,7 @@ app.get("/george/devices", requireAuth, requireOwner, async (req, res) => {
         deviceName: data.deviceName || "Android device",
         uid: data.uid || "",
         enabled: data.enabled === true,
+        monitoringEnabled: data.monitoringEnabled !== false,
         armed: data.armed === true,
         registeredAt: data.registeredAt?.toDate?.()?.toISOString?.() || null,
         lastSeenAt: data.lastSeenAt?.toDate?.()?.toISOString?.() || null,
@@ -142,12 +143,16 @@ app.post("/george/devices/register", requireAuth, requirePermission("gate"), asy
     }
     const ref = georgeDeviceRef(req.user.uid, deviceId);
     const existing = await ref.get();
+    if (existing.exists && existing.data()?.enabled === false) {
+      return res.status(403).json({ error: "This phone was disabled by the George owner." });
+    }
     await ref.set({
       uid: req.user.uid,
       deviceId,
       deviceName: deviceName || "Android device",
       platform: "android",
       enabled: true,
+      monitoringEnabled: true,
       armed: existing.exists ? existing.data()?.armed === true : false,
       registeredAt: existing.exists
         ? existing.data()?.registeredAt || require("firebase-admin/firestore").FieldValue.serverTimestamp()
@@ -161,13 +166,46 @@ app.post("/george/devices/register", requireAuth, requirePermission("gate"), asy
   }
 });
 
+
+app.post("/george/devices/:deviceId/disable-self", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.params.deviceId || "");
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId)) return res.status(400).json({ error: "Invalid device identifier." });
+    const ref = georgeDeviceRef(req.user.uid, deviceId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) return res.status(404).json({ error: "Device not found." });
+    await ref.set({
+      monitoringEnabled: false,
+      armed: false,
+      monitoringDisabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+    }, { merge: true });
+    res.json({ success: true, monitoringEnabled: false });
+  } catch (error) {
+    console.error("[GEORGE DEVICE PAUSE]", error);
+    res.status(500).json({ error: "Could not pause George on this phone." });
+  }
+});
+
+app.get("/george/devices/:deviceId/status", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.params.deviceId || "");
+    const snapshot = await georgeDeviceRef(req.user.uid, deviceId).get();
+    if (!snapshot.exists) return res.status(404).json({ error: "Device not found." });
+    const data = snapshot.data() || {};
+    res.json({ enabled: data.enabled === true, monitoringEnabled: data.monitoringEnabled !== false, armed: data.armed === true });
+  } catch (error) {
+    console.error("[GEORGE DEVICE STATUS]", error);
+    res.status(500).json({ error: "Could not read George device status." });
+  }
+});
+
 app.post("/george/devices/:deviceId/disable", requireAuth, requireOwner, async (req, res) => {
   try {
     const deviceId = String(req.params.deviceId || "");
     const snapshot = await devicesCollection.where("deviceId", "==", deviceId).get();
     if (snapshot.empty) return res.status(404).json({ error: "Device not found." });
     const batch = db.batch();
-    snapshot.docs.forEach((doc) => batch.set(doc.ref, { enabled: false, armed: false, disabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp() }, { merge: true }));
+    snapshot.docs.forEach((doc) => batch.set(doc.ref, { enabled: false, monitoringEnabled: false, armed: false, disabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp() }, { merge: true }));
     await batch.commit();
     res.json({ success: true });
   } catch (error) {
@@ -191,7 +229,7 @@ app.post("/george/events/home", requireAuth, requirePermission("gate"), async (r
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
-    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+    if (!deviceSnapshot.exists || (deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
     if (georgeDistanceMeters({ lat, lng }, config.home) > config.home.radiusM + Math.min(accuracy, 20)) {
@@ -298,7 +336,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
       ]);
 
       if (previousEvent.exists) return { accepted: false, reason: "duplicate_event" };
-      if (!device.exists || device.data()?.uid !== req.user.uid || device.data()?.enabled !== true) {
+      if (!device.exists || device.data()?.uid !== req.user.uid || (device.data()?.enabled !== true || device.data()?.monitoringEnabled === false) {
         return { accepted: false, reason: "device_disabled" };
       }
       if (device.data()?.armed !== true) return { accepted: false, reason: "not_armed" };
