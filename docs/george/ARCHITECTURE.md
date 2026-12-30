@@ -21,7 +21,7 @@ George is a reusable, tenant-scoped arrival automation engine. Tarvis is its fir
 
 1. An authenticated, gate-authorised phone registers a stable random device ID.
 2. On confirmed exit from the home boundary, the phone posts POST /george/events/departed.
-3. On entering one of the configured approach zones, it posts POST /george/events/arrived with a fresh event ID, zone ID and a one-time location fix.
+3. The Android adapter uses a visible foreground location service: balanced-power fixes every ~12 seconds while far away, then high-accuracy fixes about every 2.5 seconds within 3.5 km of home or an approach pin. On entering a configured approach zone, it posts POST /george/events/arrived with a fresh event ID, zone ID and a one-time location fix.
 4. The backend verifies device ownership, enablement, armed state, GPS accuracy and point-in-zone distance.
 5. A Firestore transaction reads device state, physical gate state and the shared cooldown. It creates at most one commands document (action: gate) for the arrival window.
 6. If the gate is already open, its state is unknown, the device is not armed, or the event is duplicated, no open command is queued.
@@ -53,3 +53,6 @@ Keep the domain API and data schema versioned, document the device event contrac
 - Add tenant onboarding, billing/licensing, actuator adapters and explicit per-tenant retention policies.
 - Validate the actuator's reported gate state and command completion on real hardware. A queued command is not proof that the physical gate opened.
 - Add integration tests against the Firestore emulator for simultaneous phone arrivals, stale gate state, pending commands and device revocation.
+
+
+The location intervals are targets, not hard real-time guarantees. GPS reception, Android power management, network connectivity and the ESP32's Firestore polling interval affect end-to-end timing. The persistent foreground notification is intentional; the service trades some battery for predictable arrival detection and should be measured on the actual phones before production use.
