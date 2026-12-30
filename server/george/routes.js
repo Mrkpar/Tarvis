@@ -159,6 +159,26 @@ app.post("/george/devices/:deviceId/disable", requireAuth, requireOwner, async (
   }
 });
 
+app.post("/george/devices/:deviceId/enable", requireAuth, requireOwner, async (req, res) => {
+  try {
+    const deviceId = String(req.params.deviceId || "");
+    const snapshot = await devicesCollection.where("deviceId", "==", deviceId).get();
+    if (snapshot.empty) return res.status(404).json({ error: "Device not found." });
+    const batch = db.batch();
+    snapshot.docs.forEach((doc) => batch.set(doc.ref, {
+      enabled: true,
+      monitoringEnabled: false,
+      armed: false,
+      enabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+    }, { merge: true }));
+    await batch.commit();
+    res.json({ success: true, monitoringEnabled: false });
+  } catch (error) {
+    console.error("[GEORGE DEVICE ENABLE]", error);
+    res.status(500).json({ error: "Could not re-enable this phone." });
+  }
+});
+
 app.post("/george/events/home", requireAuth, requirePermission("gate"), async (req, res) => {
   try {
     const deviceId = String(req.body?.deviceId || "");
