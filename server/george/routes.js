@@ -5,7 +5,14 @@
  * This module is deliberately isolated from Tarvis UI and device adapters so it
  * can be packaged as a reusable arrival-automation product or agent skill later.
  */
-function registerGeorgeRoutes(app, { db, requireAuth, requirePermission, requireOwner }) {
+function registerGeorgeRoutes(app, { db, requireAuth, requirePermission, requireOwner, gateAdapter }) {
+const tenantId = String(process.env.GEORGE_TENANT_ID || "default");
+const tenantRef = db.collection("georgeTenants").doc(tenantId);
+const configRef = tenantRef.collection("config").doc("current");
+const devicesCollection = tenantRef.collection("devices");
+const eventsCollection = tenantRef.collection("events");
+const stateRef = tenantRef.collection("state").doc("arrival");
+if (!gateAdapter) throw new Error("George requires a host gate actuator adapter.");
 /* ===== GEORGE ARRIVAL AUTOMATION ===== */
 
 const GEORGE_DEFAULT_CONFIG = {
@@ -72,12 +79,12 @@ function georgeDistanceMeters(a, b) {
 }
 
 function georgeDeviceRef(uid, deviceId) {
-  return db.collection("georgeDevices").doc(uid + "_" + deviceId);
+  return devicesCollection.doc(uid + "_" + deviceId);
 }
 
 app.get("/george/config", requireAuth, requirePermission("gate"), async (req, res) => {
   try {
-    const snapshot = await db.collection("george").doc("config").get();
+    const snapshot = await configRef.get();
     res.json({ config: snapshot.exists ? georgeNormalizeConfig(snapshot.data()) : GEORGE_DEFAULT_CONFIG });
   } catch (error) {
     console.error("[GEORGE CONFIG GET]", error);
@@ -105,7 +112,7 @@ app.put("/george/config", requireAuth, requireOwner, async (req, res) => {
 
 app.get("/george/devices", requireAuth, requireOwner, async (req, res) => {
   try {
-    const snapshot = await db.collection("georgeDevices").limit(100).get();
+    const snapshot = await devicesCollection.limit(100).get();
     const devices = snapshot.docs.map((doc) => {
       const data = doc.data() || {};
       return {
@@ -277,10 +284,10 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
 
     const firestore = require("firebase-admin/firestore");
     const deviceRef = deviceSnapshot.ref;
-    const eventRef = db.collection("georgeEvents").doc(deviceId + "_" + eventId);
-    const stateRef = db.collection("georgeState").doc("arrival");
+    const eventRef = eventsCollection.doc(deviceId + "_" + eventId);
+    const stateRef = stateRef;
     const gateStatusRef = db.collection("gateStatus").doc("current");
-    const commandRef = db.collection("commands").doc();
+    const commandRef = gateAdapter.createCommandRef();
     const now = Date.now();
 
     const result = await db.runTransaction(async (transaction) => {
@@ -327,14 +334,12 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
         return { accepted: true, opened: false, reason: "coalesced" };
       }
 
-      transaction.create(commandRef, {
-        action: "gate",
-        intent: "open",
-        status: "pending",
-        createdBy: req.user.uid,
-        source: "george",
-        george: { deviceId, zoneId, eventId },
-        createdAt: firestore.FieldValue.serverTimestamp()
+      gateAdapter.queueOpen(transaction, commandRef, {
+        uid: req.user.uid,
+        deviceId,
+        zoneId,
+        eventId,
+        serverTimestamp: firestore.FieldValue.serverTimestamp()
       });
       transaction.set(stateRef, {
         lastCommandAt: firestore.FieldValue.serverTimestamp(),
