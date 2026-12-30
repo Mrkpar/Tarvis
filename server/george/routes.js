@@ -4,7 +4,8 @@ const {
   DEFAULT_CONFIG: GEORGE_DEFAULT_CONFIG,
   validCoordinate: georgeValidCoordinate,
   normalizeConfig: georgeNormalizeConfig,
-  distanceMeters: georgeDistanceMeters
+  distanceMeters: georgeDistanceMeters,
+  isInsideZone: georgeIsInsideZone
 } = require("./engine");
 
 /**
@@ -259,8 +260,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
 
-    const distance = georgeDistanceMeters({ lat, lng }, zone);
-    if (distance > zone.radiusM + Math.min(accuracy, 15)) {
+    if (!georgeIsInsideZone({ lat, lng }, zone, accuracy)) {
       return res.status(422).json({ error: "Phone is outside the configured approach zone.", retryable: false });
     }
 
