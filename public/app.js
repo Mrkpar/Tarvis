@@ -2304,6 +2304,7 @@ function applyPermissionsToUI() {
 
   const chatNavButton = document.getElementById("chat-nav-button");
   const settingsNavButton = document.getElementById("settings-nav-button");
+  const georgeNavButton = document.getElementById("george-nav-button");
 
   const gateOpenButton = document.getElementById("gate-open-button");
   const gateCloseButton = document.getElementById("gate-close-button");
@@ -2323,6 +2324,11 @@ function applyPermissionsToUI() {
   if (codyLogNavButton) {
     codyLogNavButton.style.display =
       hasPermission("chat") ? "" : "none";
+  }
+
+  /* GEORGE: owner-only configuration */
+  if (georgeNavButton) {
+    georgeNavButton.style.display = tarvisPermissions?.owner === true ? "" : "none";
   }
 
   /* SETTINGS */

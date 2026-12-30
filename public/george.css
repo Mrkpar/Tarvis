@@ -1,0 +1,44 @@
+
+.george-view{display:none;min-height:100%;padding:0 28px 32px;overflow:auto}
+.george-content{max-width:1180px;margin:0 auto;display:grid;gap:18px}
+.george-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(135deg,rgba(85,201,232,.12),rgba(13,34,44,.95))}
+.george-eyebrow,.george-card-label{font-size:11px;letter-spacing:.16em;color:var(--blue);font-weight:700}
+.george-hero h2{font-size:26px;margin:7px 0}
+.george-hero p,.george-muted{color:var(--text-dim);line-height:1.55}
+.george-status-pill{border:1px solid var(--border-bright);border-radius:999px;padding:7px 12px;color:var(--text-dim);font-size:11px;white-space:nowrap}
+.george-status-pill.is-on{color:#8ee4bb;border-color:rgba(75,210,145,.4);background:rgba(75,210,145,.08)}
+.george-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,1fr);gap:18px}
+.george-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;min-width:0}
+.george-card h3{font-size:17px;margin:6px 0 12px}
+#george-map{height:480px;width:100%;border-radius:10px;overflow:hidden;background:#102832;z-index:1}
+.george-map-help{font-size:12px;color:var(--text-dim);margin:10px 0 14px;line-height:1.5}
+.george-pin-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+.george-pin-button,.george-action-button{border:1px solid var(--border-bright);background:rgba(85,201,232,.07);color:var(--text);border-radius:8px;padding:10px 8px;font-size:11px;font-weight:700;cursor:pointer}
+.george-pin-button.active,.george-action-button.primary{background:var(--blue);color:#06202a;border-color:var(--blue)}
+.george-pin-button:disabled,.george-action-button:disabled{opacity:.45;cursor:not-allowed}
+.george-radius-list{display:grid;gap:13px}
+.george-radius-row{display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center}
+.george-radius-row label{font-size:12px;color:var(--text-dim)}
+.george-radius-row output{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums}
+.george-radius-row input{grid-column:1/-1;width:100%;accent-color:var(--blue)}
+.george-control-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.george-control-row:last-child{border-bottom:0}
+.george-toggle{accent-color:var(--blue);width:19px;height:19px}
+.george-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.george-message{min-height:20px;margin-top:10px;font-size:12px;color:var(--text-dim)}
+.george-message.error{color:#ff9b9b}
+.george-device-list,.george-event-list{display:grid;gap:8px}
+.george-device,.george-event{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px}
+.george-device:last-child,.george-event:last-child{border-bottom:0}
+.george-device small,.george-event small{display:block;color:var(--text-dim);margin-top:3px}
+.george-device-state{color:#8ee4bb;font-size:10px}
+.george-empty{padding:14px;border:1px dashed var(--border-bright);border-radius:9px;color:var(--text-dim);font-size:12px;line-height:1.5}
+.george-leaflet-marker{width:28px;height:28px;border:3px solid #e8f7fa;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.george-leaflet-marker span{display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin:2px;border-radius:50%;background:#07151c;color:#fff;font-size:10px;font-weight:800;transform:rotate(45deg)}
+.george-leaflet-marker.home{background:#f4c95d}
+.george-leaflet-marker.a{background:#55c9e8}
+.george-leaflet-marker.b{background:#9b8cff}
+.george-leaflet-marker.c{background:#77d69b}
+.leaflet-container{font-family:inherit}
+@media(max-width:900px){.george-grid{grid-template-columns:1fr}.george-view{padding:0 14px 24px}#george-map{height:390px}.george-hero{flex-direction:column}}
+@media(max-width:480px){.george-pin-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.george-hero h2{font-size:22px}}

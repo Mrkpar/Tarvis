@@ -39,6 +39,8 @@ const {
   requireOwner,
 } = require("./authMiddleware");
 const codingWorker = require("../agent/tools/codingWorker");
+const { registerGeorgeRoutes } = require("./george/routes");
+const { createTarvisGateAdapter } = require("./george/tarvisGateAdapter");
 const app = express();
 const PORT = 3000;
 
@@ -357,7 +359,7 @@ app.use((req, res, next) => {
 
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
   res.setHeader("Access-Control-Allow-Private-Network", "true");
 
   if (req.method === "OPTIONS") {
@@ -1760,6 +1762,16 @@ app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
       error: error.message,
     });
   }
+});
+
+
+
+registerGeorgeRoutes(app, {
+  db,
+  requireAuth,
+  requirePermission,
+  requireOwner,
+  gateAdapter: createTarvisGateAdapter({ db })
 });
 
 function startServer() {

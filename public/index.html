@@ -9,6 +9,8 @@
 
   <link rel="stylesheet" href="style.css?v=20261009-1" />
   <link rel="stylesheet" href="tasks.css?v=20261229-1" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="george.css?v=20261230-1" />
   <link rel="stylesheet" href="login.css" />
 </head>
 
@@ -204,6 +206,11 @@
       Home
     </button>
 
+    <button id="george-nav-button" class="nav-button" style="display:none;">
+      <span>&#9673;</span>
+      George
+    </button>
+
     <button id="chat-nav-button" class="nav-button">
       <span>&#9672;</span>
       Chat
@@ -335,6 +342,41 @@
 
   <div id="tarvis-toast" class="tarvis-toast" aria-live="polite" aria-atomic="true"></div>
 
+
+  <section id="george-view" class="george-view" style="display:none;">
+    <header class="topbar">
+      <div><div class="page-label">HAL AUTOMATION</div><h1>George.</h1></div>
+    </header>
+    <div class="george-content">
+      <div class="george-hero">
+        <div><div class="george-eyebrow">INTELLIGENT ARRIVAL SYSTEM</div><h2>Welcome home, before you arrive.</h2><p>Configure your home boundary and three approach points. Registered phones arm George when they leave home and request one gate-opening command when they reach an approach zone.</p></div>
+        <div id="george-status-pill" class="george-status-pill">CONFIGURATION MODE</div>
+      </div>
+      <div class="george-grid">
+        <section class="george-card">
+          <div class="george-card-label">LOCATION CONFIGURATION</div><h3>Choose your four map pins</h3>
+          <div id="george-map" aria-label="George geofence configuration map"></div>
+          <p class="george-map-help">Select a pin below, then tap the map to place it. You can also drag any marker to fine-tune its position. The circles show the active radius.</p>
+          <div class="george-pin-tools">
+            <button type="button" class="george-pin-button active" data-george-place="home">⌂ HOME</button>
+            <button type="button" class="george-pin-button" data-george-place="A">A · ROAD 1</button>
+            <button type="button" class="george-pin-button" data-george-place="B">B · ROAD 2</button>
+            <button type="button" class="george-pin-button" data-george-place="C">C · ROAD 3</button>
+          </div>
+          <div id="george-pin-status" class="george-message">Tap the map to place your home.</div>
+        </section>
+        <aside class="george-card">
+          <div class="george-card-label">AUTOMATION</div><h3>Arrival behaviour</h3>
+          <div class="george-control-row"><div><strong>Automatic gate opening</strong><div id="george-enabled-label" class="george-muted">Automatic opening disabled</div></div><input id="george-enabled" class="george-toggle" type="checkbox" aria-label="Enable George automatic gate opening"></div>
+          <div class="george-radius-list" id="george-radius-controls"></div>
+          <div class="george-actions"><button type="button" id="george-save" class="george-action-button primary">SAVE CONFIGURATION</button><button type="button" id="george-refresh" class="george-action-button">REFRESH</button></div>
+          <div id="george-message" class="george-message" role="status"></div>
+          <div class="george-card-label" style="margin-top:22px;">AUTHORISED PHONES</div><h3>Registered devices</h3><div id="george-devices" class="george-device-list"><div class="george-empty">Loading devices...</div></div>
+          <div class="george-card-label" style="margin-top:22px;">RECENT ACTIVITY</div><h3>Arrival events</h3><div id="george-events" class="george-event-list"><div class="george-empty">Loading events...</div></div>
+        </aside>
+      </div>
+    </div>
+  </section>
 
   <section id="chat-view" class="chat-view" style="display: none;">
     <header class="topbar chat-topbar">
@@ -619,10 +661,12 @@
   }
 </script>
 <script src="permissions.js"></script>
-<script src="app.js?v=20261109-1"></script>
+<script src="app.js?v=20261230-1"></script>
 <script src="notes.js?v=20261001-1"></script>
 <script src="login.js"></script>
 <script src="tasks.js?v=20261228-1"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="george.js?v=20261230-1"></script>
 
 
 </body>

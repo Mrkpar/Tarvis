@@ -60,3 +60,18 @@ Configure:
 The worker enforces the approved workspace roots and requires the bearer token when one is configured.
 
 Long-running tasks are persisted under `data/agent-tasks/` and can be resumed through the agent task API.
+
+
+## George — multi-phone arrival automation
+
+George is the reusable geofence engine behind Tarvis's HAL gate arrival automation. The Tarvis dashboard configures one home boundary and three independently adjustable approach zones on an OpenStreetMap/Leaflet map. Authorised Android devices register through TarvisPhone, arm on departure, and submit a single arrival event when they enter a configured approach zone.
+
+The server validates device ownership, monitoring state, GPS accuracy, the configured zone and the physical gate state. A tenant-scoped Firestore transaction coalesces simultaneous phone arrivals and creates at most one HAL command. The Tarvis actuator adapter translates the approved decision into the existing commands collection contract.
+
+- Backend module: server/george/
+- Dashboard: public/george.js and public/george.css
+- Android adapter: Mrkpar/TarvisPhone
+- Product architecture and future agent-skill contract: docs/george/ARCHITECTURE.md
+- Tenant identifier: GEORGE_TENANT_ID (defaults to "default")
+
+George is opt-in and disabled until the owner saves all four map points. Do not deploy automatic gate actuation until the phone build has been tested and the gate-state behaviour has been verified on-site.
