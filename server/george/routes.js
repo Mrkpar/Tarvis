@@ -311,7 +311,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
     if (!config.enabled || !zone || !zone.enabled || zone.lat === null) {
       return res.status(409).json({ error: "George or this approach zone is disabled." });
     }
-    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
 
