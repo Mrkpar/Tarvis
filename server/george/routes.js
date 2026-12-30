@@ -288,6 +288,23 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
       }
       if (device.data()?.armed !== true) return { accepted: false, reason: "not_armed" };
 
+      const lastCommandId = state.exists ? state.data()?.lastCommandId : null;
+      if (physicalStatus === "closed" && lastCommandId) {
+        const lastCommandSnapshot = await transaction.get(db.collection("commands").doc(lastCommandId));
+        const lastCommandStatus = lastCommandSnapshot.exists ? lastCommandSnapshot.data()?.status : null;
+        if (["pending", "processing"].includes(lastCommandStatus)) {
+          transaction.set(deviceRef, {
+            armed: false,
+            lastSeenAt: firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          transaction.create(eventRef, {
+            uid: req.user.uid, deviceId, zoneId, outcome: "coalesced_pending_command",
+            createdAt: firestore.FieldValue.serverTimestamp()
+          });
+          return { accepted: true, opened: false, reason: "coalesced_pending_command" };
+        }
+      }
+
       const physicalStatus = gate.exists ? gate.data()?.status : "unknown";
       if (physicalStatus === "unknown" || !["open", "closed"].includes(physicalStatus)) {
         return { accepted: false, reason: "gate_status_unknown", retryable: true };
