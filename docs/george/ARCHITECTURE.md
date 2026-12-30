@@ -44,7 +44,7 @@ A future george.request_test tool should only simulate evaluation and return the
 
 ## Packaging direction
 
-Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release. Each customer deployment must use a distinct GEORGE_TENANT_ID (or an isolated Firebase project) and its own actuator adapter.
+Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release. The Tarvis actuator adapter currently writes to the existing top-level commands collection, so the safe deployment boundary is one HAL installation per Firebase project. Before a shared-project multi-tenant SaaS release, implement a tenant-aware command queue and matching device firmware adapter; a distinct GEORGE_TENANT_ID alone does not isolate physical actuators.
 
 ## Commercial hardening before external release
 
