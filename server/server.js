@@ -1762,6 +1762,352 @@ app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
   }
 });
 
+
+
+/* ===== GEORGE ARRIVAL AUTOMATION ===== */
+
+const GEORGE_DEFAULT_CONFIG = {
+  schemaVersion: 1,
+  enabled: false,
+  home: { lat: null, lng: null, radiusM: 180 },
+  zones: [
+    { id: "A", name: "Approach A", enabled: true, lat: null, lng: null, radiusM: 120 },
+    { id: "B", name: "Approach B", enabled: true, lat: null, lng: null, radiusM: 120 },
+    { id: "C", name: "Approach C", enabled: true, lat: null, lng: null, radiusM: 120 }
+  ]
+};
+
+function georgeValidCoordinate(value, min, max) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= min && number <= max ? number : null;
+}
+
+function georgeNormalizePoint(point, fallbackRadius) {
+  const source = point && typeof point === "object" ? point : {};
+  const lat = source.lat == null ? null : georgeValidCoordinate(source.lat, -90, 90);
+  const lng = source.lng == null ? null : georgeValidCoordinate(source.lng, -180, 180);
+  const radius = Number(source.radiusM);
+  return {
+    lat: lat !== null && lng !== null ? lat : null,
+    lng: lat !== null && lng !== null ? lng : null,
+    radiusM: Number.isFinite(radius) ? Math.min(1000, Math.max(30, Math.round(radius))) : fallbackRadius
+  };
+}
+
+function georgeNormalizeConfig(input) {
+  const source = input && typeof input === "object" ? input : {};
+  const home = georgeNormalizePoint(source.home, GEORGE_DEFAULT_CONFIG.home.radiusM);
+  const incomingZones = Array.isArray(source.zones) ? source.zones : [];
+  const zones = ["A", "B", "C"].map((id) => {
+    const found = incomingZones.find((zone) => zone && zone.id === id) || {};
+    const point = georgeNormalizePoint(found, 120);
+    return {
+      id,
+      name: "Approach " + id,
+      enabled: found.enabled !== false,
+      ...point
+    };
+  });
+  const complete = home.lat !== null && zones.every((zone) => zone.lat !== null && zone.enabled);
+  return {
+    schemaVersion: 1,
+    enabled: source.enabled === true && complete,
+    home,
+    zones
+  };
+}
+
+function georgeDistanceMeters(a, b) {
+  const radians = (value) => value * Math.PI / 180;
+  const earthRadius = 6371000;
+  const dLat = radians(b.lat - a.lat);
+  const dLng = radians(b.lng - a.lng);
+  const lat1 = radians(a.lat);
+  const lat2 = radians(b.lat);
+  const h = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthRadius * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function georgeDeviceRef(uid, deviceId) {
+  return db.collection("georgeDevices").doc(uid + "_" + deviceId);
+}
+
+app.get("/george/config", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const snapshot = await db.collection("george").doc("config").get();
+    res.json({ config: snapshot.exists ? georgeNormalizeConfig(snapshot.data()) : GEORGE_DEFAULT_CONFIG });
+  } catch (error) {
+    console.error("[GEORGE CONFIG GET]", error);
+    res.status(500).json({ error: "Could not load George configuration." });
+  }
+});
+
+app.put("/george/config", requireAuth, requireOwner, async (req, res) => {
+  try {
+    const config = georgeNormalizeConfig(req.body);
+    if (req.body?.enabled === true && !config.enabled) {
+      return res.status(400).json({ error: "Set the home marker and all three approach pins before enabling George." });
+    }
+    await db.collection("george").doc("config").set({
+      ...config,
+      updatedAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      updatedBy: req.user.uid
+    }, { merge: false });
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error("[GEORGE CONFIG SAVE]", error);
+    res.status(500).json({ error: "Could not save George configuration." });
+  }
+});
+
+app.get("/george/devices", requireAuth, requireOwner, async (req, res) => {
+  try {
+    const snapshot = await db.collection("georgeDevices").limit(100).get();
+    const devices = snapshot.docs.map((doc) => {
+      const data = doc.data() || {};
+      return {
+        deviceId: data.deviceId || "",
+        deviceName: data.deviceName || "Android device",
+        uid: data.uid || "",
+        enabled: data.enabled === true,
+        armed: data.armed === true,
+        registeredAt: data.registeredAt?.toDate?.()?.toISOString?.() || null,
+        lastSeenAt: data.lastSeenAt?.toDate?.()?.toISOString?.() || null,
+        lastDepartureAt: data.lastDepartureAt?.toDate?.()?.toISOString?.() || null
+      };
+    });
+    res.json({ devices });
+  } catch (error) {
+    console.error("[GEORGE DEVICES]", error);
+    res.status(500).json({ error: "Could not load George devices." });
+  }
+});
+
+app.post("/george/devices/register", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.body?.deviceId || "").trim();
+    const deviceName = String(req.body?.deviceName || "Android device").trim().slice(0, 80);
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId)) {
+      return res.status(400).json({ error: "A valid device identifier is required." });
+    }
+    const ref = georgeDeviceRef(req.user.uid, deviceId);
+    const existing = await ref.get();
+    await ref.set({
+      uid: req.user.uid,
+      deviceId,
+      deviceName: deviceName || "Android device",
+      platform: "android",
+      enabled: true,
+      armed: existing.exists ? existing.data()?.armed === true : false,
+      registeredAt: existing.exists
+        ? existing.data()?.registeredAt || require("firebase-admin/firestore").FieldValue.serverTimestamp()
+        : require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      lastSeenAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+    }, { merge: true });
+    res.json({ success: true, deviceId, enabled: true });
+  } catch (error) {
+    console.error("[GEORGE DEVICE REGISTER]", error);
+    res.status(500).json({ error: "Could not register this device." });
+  }
+});
+
+app.post("/george/devices/:deviceId/disable", requireAuth, requireOwner, async (req, res) => {
+  try {
+    const deviceId = String(req.params.deviceId || "");
+    const snapshot = await db.collection("georgeDevices").where("deviceId", "==", deviceId).get();
+    if (snapshot.empty) return res.status(404).json({ error: "Device not found." });
+    const batch = db.batch();
+    snapshot.docs.forEach((doc) => batch.set(doc.ref, { enabled: false, armed: false, disabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp() }, { merge: true }));
+    await batch.commit();
+    res.json({ success: true });
+  } catch (error) {
+    console.error("[GEORGE DEVICE DISABLE]", error);
+    res.status(500).json({ error: "Could not disable this device." });
+  }
+});
+
+app.post("/george/events/departed", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.body?.deviceId || "");
+    const lat = georgeValidCoordinate(req.body?.lat, -90, 90);
+    const lng = georgeValidCoordinate(req.body?.lng, -180, 180);
+    const accuracy = Number(req.body?.accuracy);
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId) || lat === null || lng === null ||
+        !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
+      return res.status(400).json({ error: "Invalid departure location." });
+    }
+
+    const [configSnapshot, deviceSnapshot] = await Promise.all([
+      db.collection("george").doc("config").get(),
+      georgeDeviceRef(req.user.uid, deviceId).get()
+    ]);
+    const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
+    if (!config.enabled) return res.status(409).json({ error: "George is not enabled." });
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+      return res.status(403).json({ error: "This phone is not registered with George." });
+    }
+
+    const distance = georgeDistanceMeters({ lat, lng }, config.home);
+    if (distance <= config.home.radiusM) {
+      return res.status(409).json({ error: "Phone is still inside the home zone.", armed: false });
+    }
+
+    await deviceSnapshot.ref.set({
+      armed: true,
+      lastDepartureAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
+      lastSeenAt: require("firebase-admin/firestore").FieldValue.serverTimestamp()
+    }, { merge: true });
+    res.json({ success: true, armed: true });
+  } catch (error) {
+    console.error("[GEORGE DEPARTURE]", error);
+    res.status(500).json({ error: "Could not arm George for this phone." });
+  }
+});
+
+app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async (req, res) => {
+  try {
+    const deviceId = String(req.body?.deviceId || "");
+    const eventId = String(req.body?.eventId || "");
+    const zoneId = String(req.body?.zoneId || "").toUpperCase();
+    const lat = georgeValidCoordinate(req.body?.lat, -90, 90);
+    const lng = georgeValidCoordinate(req.body?.lng, -180, 180);
+    const accuracy = Number(req.body?.accuracy);
+
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId) ||
+        !/^[A-Za-z0-9_-]{8,80}$/.test(eventId) ||
+        !["A", "B", "C"].includes(zoneId) ||
+        lat === null || lng === null ||
+        !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 60) {
+      return res.status(400).json({ error: "Invalid arrival event or GPS accuracy." });
+    }
+
+    const [configSnapshot, deviceSnapshot] = await Promise.all([
+      db.collection("george").doc("config").get(),
+      georgeDeviceRef(req.user.uid, deviceId).get()
+    ]);
+    const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
+    const zone = config.zones.find((item) => item.id === zoneId);
+    if (!config.enabled || !zone || !zone.enabled || zone.lat === null) {
+      return res.status(409).json({ error: "George or this approach zone is disabled." });
+    }
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+      return res.status(403).json({ error: "This phone is not registered with George." });
+    }
+
+    const distance = georgeDistanceMeters({ lat, lng }, zone);
+    if (distance > zone.radiusM + Math.min(accuracy, 15)) {
+      return res.status(422).json({ error: "Phone is outside the configured approach zone.", retryable: false });
+    }
+
+    const firestore = require("firebase-admin/firestore");
+    const deviceRef = deviceSnapshot.ref;
+    const eventRef = db.collection("georgeEvents").doc(deviceId + "_" + eventId);
+    const stateRef = db.collection("georgeState").doc("arrival");
+    const gateStatusRef = db.collection("gateStatus").doc("current");
+    const commandRef = db.collection("commands").doc();
+    const now = Date.now();
+
+    const result = await db.runTransaction(async (transaction) => {
+      const [device, gate, state, previousEvent] = await Promise.all([
+        transaction.get(deviceRef),
+        transaction.get(gateStatusRef),
+        transaction.get(stateRef),
+        transaction.get(eventRef)
+      ]);
+
+      if (previousEvent.exists) return { accepted: false, reason: "duplicate_event" };
+      if (!device.exists || device.data()?.uid !== req.user.uid || device.data()?.enabled !== true) {
+        return { accepted: false, reason: "device_disabled" };
+      }
+      if (device.data()?.armed !== true) return { accepted: false, reason: "not_armed" };
+
+      const physicalStatus = gate.exists ? gate.data()?.status : "unknown";
+      if (physicalStatus === "unknown" || !["open", "closed"].includes(physicalStatus)) {
+        return { accepted: false, reason: "gate_status_unknown", retryable: true };
+      }
+
+      if (physicalStatus === "open") {
+        transaction.set(deviceRef, {
+          armed: false,
+          lastSeenAt: firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        transaction.create(eventRef, {
+          uid: req.user.uid, deviceId, zoneId, outcome: "gate_already_open",
+          createdAt: firestore.FieldValue.serverTimestamp()
+        });
+        return { accepted: true, opened: false, reason: "gate_already_open" };
+      }
+
+      const cooldownUntil = state.exists ? state.data()?.cooldownUntil?.toDate?.()?.getTime?.() || 0 : 0;
+      if (cooldownUntil > now) {
+        transaction.set(deviceRef, {
+          armed: false,
+          lastSeenAt: firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        transaction.create(eventRef, {
+          uid: req.user.uid, deviceId, zoneId, outcome: "coalesced",
+          createdAt: firestore.FieldValue.serverTimestamp()
+        });
+        return { accepted: true, opened: false, reason: "coalesced" };
+      }
+
+      transaction.create(commandRef, {
+        action: "gate",
+        intent: "open",
+        status: "pending",
+        createdBy: req.user.uid,
+        source: "george",
+        george: { deviceId, zoneId, eventId },
+        createdAt: firestore.FieldValue.serverTimestamp()
+      });
+      transaction.set(stateRef, {
+        lastCommandAt: firestore.FieldValue.serverTimestamp(),
+        lastCommandId: commandRef.id,
+        cooldownUntil: firestore.Timestamp.fromDate(new Date(now + 60000))
+      }, { merge: true });
+      transaction.set(deviceRef, {
+        armed: false,
+        lastArrivalAt: firestore.FieldValue.serverTimestamp(),
+        lastArrivalZone: zoneId,
+        lastSeenAt: firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+      transaction.create(eventRef, {
+        uid: req.user.uid, deviceId, zoneId, outcome: "command_queued",
+        commandId: commandRef.id,
+        createdAt: firestore.FieldValue.serverTimestamp()
+      });
+      return { accepted: true, opened: true, commandId: commandRef.id, reason: "command_queued" };
+    });
+
+    res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("[GEORGE ARRIVAL]", error);
+    res.status(500).json({ error: "Could not process George arrival event." });
+  }
+});
+
+app.get("/george/events", requireAuth, requireOwner, async (req, res) => {
+  try {
+    const snapshot = await db.collection("georgeEvents").orderBy("createdAt", "desc").limit(30).get();
+    res.json({
+      events: snapshot.docs.map((doc) => {
+        const data = doc.data() || {};
+        return {
+          deviceId: data.deviceId || "",
+          zoneId: data.zoneId || "",
+          outcome: data.outcome || "",
+          createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null
+        };
+      })
+    });
+  } catch (error) {
+    console.error("[GEORGE EVENTS]", error);
+    res.status(500).json({ error: "Could not load George event history." });
+  }
+});
+
+
 function startServer() {
   loadMemory();
   loadConversation();
