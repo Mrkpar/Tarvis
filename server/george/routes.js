@@ -98,7 +98,7 @@ app.put("/george/config", requireAuth, requireOwner, async (req, res) => {
     if (req.body?.enabled === true && !config.enabled) {
       return res.status(400).json({ error: "Set the home marker and all three approach pins before enabling George." });
     }
-    await db.collection("george").doc("config").set({
+    await configRef.set({
       ...config,
       updatedAt: require("firebase-admin/firestore").FieldValue.serverTimestamp(),
       updatedBy: req.user.uid
@@ -164,7 +164,7 @@ app.post("/george/devices/register", requireAuth, requirePermission("gate"), asy
 app.post("/george/devices/:deviceId/disable", requireAuth, requireOwner, async (req, res) => {
   try {
     const deviceId = String(req.params.deviceId || "");
-    const snapshot = await db.collection("georgeDevices").where("deviceId", "==", deviceId).get();
+    const snapshot = await devicesCollection.where("deviceId", "==", deviceId).get();
     if (snapshot.empty) return res.status(404).json({ error: "Device not found." });
     const batch = db.batch();
     snapshot.docs.forEach((doc) => batch.set(doc.ref, { enabled: false, armed: false, disabledAt: require("firebase-admin/firestore").FieldValue.serverTimestamp() }, { merge: true }));
@@ -187,7 +187,7 @@ app.post("/george/events/home", requireAuth, requirePermission("gate"), async (r
       return res.status(400).json({ error: "Invalid home location." });
     }
     const [configSnapshot, deviceSnapshot] = await Promise.all([
-      db.collection("george").doc("config").get(),
+      configRef.get(),
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
@@ -221,7 +221,7 @@ app.post("/george/events/departed", requireAuth, requirePermission("gate"), asyn
     }
 
     const [configSnapshot, deviceSnapshot] = await Promise.all([
-      db.collection("george").doc("config").get(),
+      configRef.get(),
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
@@ -265,7 +265,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
     }
 
     const [configSnapshot, deviceSnapshot] = await Promise.all([
-      db.collection("george").doc("config").get(),
+      configRef.get(),
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
@@ -285,7 +285,6 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
     const firestore = require("firebase-admin/firestore");
     const deviceRef = deviceSnapshot.ref;
     const eventRef = eventsCollection.doc(deviceId + "_" + eventId);
-    const stateRef = stateRef;
     const gateStatusRef = db.collection("gateStatus").doc("current");
     const commandRef = gateAdapter.createCommandRef();
     const now = Date.now();
@@ -369,7 +368,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
 
 app.get("/george/events", requireAuth, requireOwner, async (req, res) => {
   try {
-    const snapshot = await db.collection("georgeEvents").orderBy("createdAt", "desc").limit(30).get();
+    const snapshot = await eventsCollection.orderBy("createdAt", "desc").limit(30).get();
     res.json({
       events: snapshot.docs.map((doc) => {
         const data = doc.data() || {};
