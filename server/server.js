@@ -40,6 +40,7 @@ const {
 } = require("./authMiddleware");
 const codingWorker = require("../agent/tools/codingWorker");
 const { registerGeorgeRoutes } = require("./george/routes");
+const { createTarvisGateAdapter } = require("./george/tarvisGateAdapter");
 const app = express();
 const PORT = 3000;
 
@@ -1765,7 +1766,13 @@ app.post("/agent", requireAuth, requirePermission("chat"), async (req, res) => {
 
 
 
-registerGeorgeRoutes(app, { db, requireAuth, requirePermission, requireOwner });
+registerGeorgeRoutes(app, {
+  db,
+  requireAuth,
+  requirePermission,
+  requireOwner,
+  gateAdapter: createTarvisGateAdapter({ db })
+});
 
 function startServer() {
   loadMemory();
