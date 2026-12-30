@@ -229,7 +229,7 @@ app.post("/george/events/home", requireAuth, requirePermission("gate"), async (r
       georgeDeviceRef(req.user.uid, deviceId).get()
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
-    if (!deviceSnapshot.exists || (deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
     if (georgeDistanceMeters({ lat, lng }, config.home) > config.home.radiusM + Math.min(accuracy, 20)) {
@@ -264,7 +264,7 @@ app.post("/george/events/departed", requireAuth, requirePermission("gate"), asyn
     ]);
     const config = configSnapshot.exists ? georgeNormalizeConfig(configSnapshot.data()) : GEORGE_DEFAULT_CONFIG;
     if (!config.enabled) return res.status(409).json({ error: "George is not enabled." });
-    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true) {
+    if (!deviceSnapshot.exists || deviceSnapshot.data()?.enabled !== true || deviceSnapshot.data()?.monitoringEnabled === false) {
       return res.status(403).json({ error: "This phone is not registered with George." });
     }
 
@@ -336,7 +336,7 @@ app.post("/george/events/arrived", requireAuth, requirePermission("gate"), async
       ]);
 
       if (previousEvent.exists) return { accepted: false, reason: "duplicate_event" };
-      if (!device.exists || device.data()?.uid !== req.user.uid || (device.data()?.enabled !== true || device.data()?.monitoringEnabled === false) {
+      if (!device.exists || device.data()?.uid !== req.user.uid || device.data()?.enabled !== true || device.data()?.monitoringEnabled === false) {
         return { accepted: false, reason: "device_disabled" };
       }
       if (device.data()?.armed !== true) return { accepted: false, reason: "not_armed" };
