@@ -1,5 +1,12 @@
 "use strict";
 
+const {
+  DEFAULT_CONFIG: GEORGE_DEFAULT_CONFIG,
+  validCoordinate: georgeValidCoordinate,
+  normalizeConfig: georgeNormalizeConfig,
+  distanceMeters: georgeDistanceMeters
+} = require("./engine");
+
 /**
  * George arrival automation routes.
  * This module is deliberately isolated from Tarvis UI and device adapters so it
@@ -14,69 +21,6 @@ const eventsCollection = tenantRef.collection("events");
 const stateRef = tenantRef.collection("state").doc("arrival");
 if (!gateAdapter) throw new Error("George requires a host gate actuator adapter.");
 /* ===== GEORGE ARRIVAL AUTOMATION ===== */
-
-const GEORGE_DEFAULT_CONFIG = {
-  schemaVersion: 1,
-  enabled: false,
-  home: { lat: null, lng: null, radiusM: 180 },
-  zones: [
-    { id: "A", name: "Approach A", enabled: true, lat: null, lng: null, radiusM: 120 },
-    { id: "B", name: "Approach B", enabled: true, lat: null, lng: null, radiusM: 120 },
-    { id: "C", name: "Approach C", enabled: true, lat: null, lng: null, radiusM: 120 }
-  ]
-};
-
-function georgeValidCoordinate(value, min, max) {
-  const number = Number(value);
-  return Number.isFinite(number) && number >= min && number <= max ? number : null;
-}
-
-function georgeNormalizePoint(point, fallbackRadius) {
-  const source = point && typeof point === "object" ? point : {};
-  const lat = source.lat == null ? null : georgeValidCoordinate(source.lat, -90, 90);
-  const lng = source.lng == null ? null : georgeValidCoordinate(source.lng, -180, 180);
-  const radius = Number(source.radiusM);
-  return {
-    lat: lat !== null && lng !== null ? lat : null,
-    lng: lat !== null && lng !== null ? lng : null,
-    radiusM: Number.isFinite(radius) ? Math.min(1000, Math.max(30, Math.round(radius))) : fallbackRadius
-  };
-}
-
-function georgeNormalizeConfig(input) {
-  const source = input && typeof input === "object" ? input : {};
-  const home = georgeNormalizePoint(source.home, GEORGE_DEFAULT_CONFIG.home.radiusM);
-  const incomingZones = Array.isArray(source.zones) ? source.zones : [];
-  const zones = ["A", "B", "C"].map((id) => {
-    const found = incomingZones.find((zone) => zone && zone.id === id) || {};
-    const point = georgeNormalizePoint(found, 120);
-    return {
-      id,
-      name: "Approach " + id,
-      enabled: found.enabled !== false,
-      ...point
-    };
-  });
-  const complete = home.lat !== null && zones.every((zone) => zone.lat !== null && zone.enabled);
-  return {
-    schemaVersion: 1,
-    enabled: source.enabled === true && complete,
-    home,
-    zones
-  };
-}
-
-function georgeDistanceMeters(a, b) {
-  const radians = (value) => value * Math.PI / 180;
-  const earthRadius = 6371000;
-  const dLat = radians(b.lat - a.lat);
-  const dLng = radians(b.lng - a.lng);
-  const lat1 = radians(a.lat);
-  const lat2 = radians(b.lat);
-  const h = Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * earthRadius * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
 
 function georgeDeviceRef(uid, deviceId) {
   return devicesCollection.doc(uid + "_" + deviceId);
