@@ -34,7 +34,7 @@
 .george-device-state{color:#8ee4bb;font-size:10px}
 .george-empty{padding:14px;border:1px dashed var(--border-bright);border-radius:9px;color:var(--text-dim);font-size:12px;line-height:1.5}
 .george-leaflet-marker{width:28px;height:28px;border:3px solid #e8f7fa;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 12px rgba(0,0,0,.4)}
-.george-leaflet-marker span{display:block;width:8px;height:8px;margin:7px;border-radius:50%;background:#07151c}
+.george-leaflet-marker span{display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin:2px;border-radius:50%;background:#07151c;color:#fff;font-size:10px;font-weight:800;transform:rotate(45deg)}
 .george-leaflet-marker.home{background:#f4c95d}
 .george-leaflet-marker.a{background:#55c9e8}
 .george-leaflet-marker.b{background:#9b8cff}
