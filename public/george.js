@@ -48,7 +48,7 @@
     const label = id === "home" ? "H" : id;
     return L.divIcon({
       className: "",
-      html: '<div class="george-leaflet-marker ' + cls + '"><span></span></div>',
+      html: '<div class="george-leaflet-marker ' + cls + '"><span>' + label + '</span></div>',
       iconSize: [28, 28],
       iconAnchor: [14, 28]
     });
