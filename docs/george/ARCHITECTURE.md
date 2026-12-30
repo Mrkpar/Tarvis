@@ -4,17 +4,18 @@ George is a reusable, tenant-scoped arrival automation engine. Tarvis is its fir
 
 ## Product boundaries
 
-- server/george/: server-side domain and API module.
+- server/george/routes.js: server-side domain and API module, tenant-scoped through GEORGE_TENANT_ID.
+- server/george/tarvisGateAdapter.js: HAL command-queue adapter; alternate hosts can provide their own actuator adapter.
 - public/george.*: Tarvis administration UI and map editor; not part of the engine.
 - TarvisPhone: Android location adapter. Other clients can implement the same event contract.
 - HAL/Shelly: one host-specific actuator adapter, invoked through Tarvis's existing Firestore command queue.
 
 ## Data model
 
-- george/config: home boundary, exactly three configurable approach zones, global enable switch and schema version.
-- georgeDevices/{uid}_{deviceId}: registered device ownership, enabled/armed state and timestamps. No continuous location history is stored.
-- georgeState/arrival: central command cooldown and last command ID. The transaction is the cross-device deduplication boundary.
-- georgeEvents/{deviceId}_{eventId}: minimal audit outcome (zone, device, outcome and timestamp); no raw coordinates.
+- georgeTenants/{tenantId}/config/current: home boundary, exactly three configurable approach zones, global enable switch and schema version.
+- georgeTenants/{tenantId}/devices/{uid}_{deviceId}: registered device ownership, enabled/armed state and timestamps. No continuous location history is stored.
+- georgeTenants/{tenantId}/state/arrival: central command cooldown and last command ID. The transaction is the cross-device deduplication boundary.
+- georgeTenants/{tenantId}/events/{deviceId}_{eventId}: minimal audit outcome (zone, device, outcome and timestamp); no raw coordinates.
 
 ## Event contract
 
@@ -43,4 +44,4 @@ A future george.request_test tool should only simulate evaluation and return the
 
 ## Packaging direction
 
-Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release.
+Keep the domain API and data schema versioned, document the device event contract, and isolate host-specific actuators behind an adapter interface before offering George outside Tarvis. The current Tarvis integration is the first reference adapter, not yet a standalone commercial release. Each customer deployment must use a distinct GEORGE_TENANT_ID (or an isolated Firebase project) and its own actuator adapter.
