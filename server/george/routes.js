@@ -15,6 +15,7 @@ const {
  */
 function registerGeorgeRoutes(app, { db, requireAuth, requirePermission, requireOwner, gateAdapter }) {
 const tenantId = String(process.env.GEORGE_TENANT_ID || "default");
+if (!/^[A-Za-z0-9_-]{1,64}$/.test(tenantId)) throw new Error("GEORGE_TENANT_ID must be 1-64 safe characters.");
 const tenantRef = db.collection("georgeTenants").doc(tenantId);
 const configRef = tenantRef.collection("config").doc("current");
 const devicesCollection = tenantRef.collection("devices");
@@ -144,6 +145,7 @@ app.post("/george/devices/:deviceId/disable-self", requireAuth, requirePermissio
 app.get("/george/devices/:deviceId/status", requireAuth, requirePermission("gate"), async (req, res) => {
   try {
     const deviceId = String(req.params.deviceId || "");
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(deviceId)) return res.status(400).json({ error: "Invalid device identifier." });
     const snapshot = await georgeDeviceRef(req.user.uid, deviceId).get();
     if (!snapshot.exists) return res.status(404).json({ error: "Device not found." });
     const data = snapshot.data() || {};
