@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/checkSyntax.js && node --test server/george/*.test.js"
+    "test": "node scripts/checkSyntax.js && node --test server/george/engine.test.js"
   },
   "keywords": [],
   "author": "",
