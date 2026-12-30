@@ -151,7 +151,7 @@
       const state = !device.enabled ? "DISABLED" : device.monitoringEnabled === false ? "PAUSED" : (device.armed ? "ARMED" : "REGISTERED");
       const disableAction = device.enabled
         ? '<button type="button" class="george-action-button" data-george-disable="' + escapeHtml(device.deviceId) + '">DISABLE</button>'
-        : '<span class="george-device-state">DISABLED</span>';
+        : '<button type="button" class="george-action-button" data-george-enable="' + escapeHtml(device.deviceId) + '">ENABLE</button>';
       return '<div class="george-device"><div><strong>' + name + '</strong><small>' +
         (device.lastSeenAt ? "Last seen " + new Date(device.lastSeenAt).toLocaleString() : "Not yet active") +
         '</small></div><span class="george-device-state">' + state + '</span>' + disableAction + '</div>';
@@ -162,6 +162,17 @@
     if (!window.confirm("Disable this phone's George access?")) return;
     try {
       await api("/george/devices/" + encodeURIComponent(deviceId) + "/disable", { method: "POST" });
+      await loadData();
+    } catch (error) {
+      $("george-message").textContent = error.message;
+      $("george-message").classList.add("error");
+    }
+  }
+
+  async function enableDevice(deviceId) {
+    if (!window.confirm("Restore this phone's George access? The user will still need to enable monitoring on the phone.")) return;
+    try {
+      await api("/george/devices/" + encodeURIComponent(deviceId) + "/enable", { method: "POST" });
       await loadData();
     } catch (error) {
       $("george-message").textContent = error.message;
@@ -280,6 +291,8 @@
   $("george-devices").addEventListener("click", (event) => {
     const button = event.target.closest("[data-george-disable]");
     if (button) disableDevice(button.dataset.georgeDisable);
+    const enableButton = event.target.closest("[data-george-enable]");
+    if (enableButton) enableDevice(enableButton.dataset.georgeEnable);
   });
   $("george-refresh").addEventListener("click", loadData);
   choosePin("home");
