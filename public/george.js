@@ -194,7 +194,7 @@
       $("george-status-pill").classList.toggle("is-on", config.enabled);
       renderRadiusControls();
       if (!map) initMap(); else renderPins();
-      if (config.home.lat != null) map.setView([config.home.lat, config.home.lng], 16);
+      if (map && config.home.lat != null) map.setView([config.home.lat, config.home.lng], 16);
       renderDevices(deviceResult.devices || []);
       renderEvents(eventResult.events || []);
       updatePinStatus();
@@ -232,6 +232,14 @@
       button.disabled = false;
     }
   }
+
+  document.addEventListener("click", (event) => {
+    const clickedNav = event.target.closest(".nav-button");
+    if (clickedNav && clickedNav !== nav) {
+      view.style.display = "none";
+      nav.classList.remove("active");
+    }
+  });
 
   nav.addEventListener("click", () => {
     document.querySelector(".dashboard")?.style && (document.querySelector(".dashboard").style.display = "none");
