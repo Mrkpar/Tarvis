@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css?v=20261009-1" />
   <link rel="stylesheet" href="tasks.css?v=20261229-1" />
   <link rel="stylesheet" href="login.css" />
+  <link rel="stylesheet" href="signal-edit.css?v=20270101-1" />
 </head>
 
 <body>
@@ -204,6 +205,11 @@
       Home
     </button>
 
+    <button id="signal-edit-nav-button" class="nav-button">
+      <span>&#9670;</span>
+      The Signal Edit
+    </button>
+
     <button id="chat-nav-button" class="nav-button">
       <span>&#9672;</span>
       Chat
@@ -302,6 +308,16 @@
 
     </div>
 
+  </section>
+
+  <section id="signal-edit-view" class="signal-edit-view" style="display:none;">
+    <div class="signal-edit-heading">
+      <div><div class="page-label">EDITORIAL STUDIO</div><h1>The Signal Edit.</h1><p>Discover stories, create content and manage publishing.</p></div>
+      <a href="https://raspberrypi.tail02e614.ts.net/editorial.html" target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
+    </div>
+    <div class="signal-edit-frame-wrap">
+      <iframe id="signal-edit-frame" title="The Signal Edit editorial control centre" loading="lazy" referrerpolicy="no-referrer" src="https://raspberrypi.tail02e614.ts.net/editorial.html"></iframe>
+    </div>
   </section>
 
   <div id="gate-auto-close-modal" class="gate-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="gate-auto-close-title">
