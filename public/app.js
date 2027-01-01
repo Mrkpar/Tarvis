@@ -1364,6 +1364,8 @@ const homeNavButton = document.getElementById("home-nav-button");
 const chatNavButton = document.getElementById("chat-nav-button");
 const codyLogNavButton = document.getElementById("tarvis-log-nav-button");
 const settingsNavButton = document.getElementById("settings-nav-button");
+const signalEditNavButton = document.getElementById("signal-edit-nav-button");
+const signalEditView = document.getElementById("signal-edit-view");
 const notesView = document.getElementById("notes-view");
 const notesNavButton = document.getElementById("notes-nav-button");
 const settingsView = document.getElementById("settings-view");
@@ -1672,6 +1674,7 @@ function showHome() {
   if (codyLogView) codyLogView.style.display = "none";
   if (settingsView) settingsView.style.display = "none";
   if (notesView) notesView.style.display = "none";
+  if (signalEditView) signalEditView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.add("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
@@ -1687,6 +1690,7 @@ function showChat() {
   if (codyLogView) codyLogView.style.display = "none";
   if (settingsView) settingsView.style.display = "none";
   if (notesView) notesView.style.display = "none";
+  if (signalEditView) signalEditView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.add("active");
@@ -1713,6 +1717,7 @@ function showCodyLog() {
   if (codyLogView) codyLogView.style.display = "flex";
   if (settingsView) settingsView.style.display = "none";
   if (notesView) notesView.style.display = "none";
+  if (signalEditView) signalEditView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
@@ -1753,6 +1758,27 @@ if (codyLogClearButton) {
 }
 
 
+function showSignalEdit() {
+  stopCodyLogPolling();
+  if (homeView) homeView.style.display = "none";
+  if (chatView) chatView.style.display = "none";
+  if (codyLogView) codyLogView.style.display = "none";
+  if (settingsView) settingsView.style.display = "none";
+  if (notesView) notesView.style.display = "none";
+  if (signalEditView) signalEditView.style.display = "block";
+
+  if (homeNavButton) homeNavButton.classList.remove("active");
+  if (chatNavButton) chatNavButton.classList.remove("active");
+  if (codyLogNavButton) codyLogNavButton.classList.remove("active");
+  if (settingsNavButton) settingsNavButton.classList.remove("active");
+  if (notesNavButton) notesNavButton.classList.remove("active");
+  if (signalEditNavButton) signalEditNavButton.classList.add("active");
+}
+
+if (signalEditNavButton) {
+  signalEditNavButton.addEventListener("click", showSignalEdit);
+}
+
 function showSettings() {
   stopCodyLogPolling();
   if (homeView) homeView.style.display = "none";
@@ -1760,6 +1786,7 @@ function showSettings() {
   if (codyLogView) codyLogView.style.display = "none";
   if (settingsView) settingsView.style.display = "flex";
   if (notesView) notesView.style.display = "none";
+  if (signalEditView) signalEditView.style.display = "none";
 
   if (homeNavButton) homeNavButton.classList.remove("active");
   if (chatNavButton) chatNavButton.classList.remove("active");
