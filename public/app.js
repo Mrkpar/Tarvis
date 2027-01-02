@@ -1907,7 +1907,7 @@ if (deploymentButtons[2]) deploymentButtons[2].addEventListener("click", () => {
   }
 });
 if (deploymentButtons[3]) deploymentButtons[3].addEventListener("click", () => {
-  if (window.confirm("Pull main, deploy the website, and restart Berry now?")) {
+  if (window.confirm("Pull main, deploy the Tarvis website, update Project Signal, and restart both services on Berry now?")) {
     runDeploymentAction("all");
   }
 });
