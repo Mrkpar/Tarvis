@@ -5,6 +5,9 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const FIREBASE_PROJECT = "tarvis-d3194";
 const SERVICE = "tarvis";
+const SIGNAL_ROOT = process.env.TARVIS_PROJECT_SIGNAL_DIR || "/home/tarvis/project-signal";
+const SIGNAL_BRANCH = process.env.TARVIS_PROJECT_SIGNAL_BRANCH || "feature/multi-topic-studio-foundation";
+const SIGNAL_SERVICE = "project-signal";
 const CREDENTIALS = path.join(ROOT, "credentials", "firebase-service-account.json");
 const STATUS_DIR = path.join(require("os").homedir(), ".tarvis");
 const STATUS_FILE = path.join(STATUS_DIR, "deploy-status.json");
@@ -22,7 +25,7 @@ function writeStatus(data) {
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     execFile(command, args, {
-      cwd: ROOT,
+      cwd: options.cwd || ROOT,
       env: {
         ...process.env,
         ...options.env,
@@ -129,6 +132,45 @@ async function installDependencies() {
   return run("npm", ["install", "--omit=dev"], { timeout: 10 * 60 * 1000 });
 }
 
+function assertSignalWorkingTreeClean() {
+  if (!fs.existsSync(path.join(SIGNAL_ROOT, ".git"))) {
+    throw new Error("Project Signal Git checkout was not found at " + SIGNAL_ROOT + ".");
+  }
+  const output = require("child_process")
+    .execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: SIGNAL_ROOT })
+    .toString()
+    .trim();
+  if (output) {
+    throw new Error("Project Signal has uncommitted or untracked files. Its deployment was stopped to protect local data.");
+  }
+}
+
+async function deployProjectSignal() {
+  assertSignalWorkingTreeClean();
+  const pullResult = await run("git", ["pull", "--ff-only", "origin", SIGNAL_BRANCH], {
+    cwd: SIGNAL_ROOT,
+    timeout: 5 * 60 * 1000,
+  });
+  const installResult = await run("npm", ["install", "--omit=dev", "--no-package-lock"], {
+    cwd: SIGNAL_ROOT,
+    timeout: 10 * 60 * 1000,
+  });
+  const build = await run("git", ["rev-parse", "--short", "HEAD"], { cwd: SIGNAL_ROOT });
+  await run("sudo", ["-n", "/usr/bin/systemctl", "restart", SIGNAL_SERVICE, "--no-block"], {
+    cwd: SIGNAL_ROOT,
+    timeout: 30 * 1000,
+  });
+  recordComponentDeployment("signal", build.stdout || "unknown");
+  return {
+    build: build.stdout || "unknown",
+    output: [
+      pullResult.stdout || pullResult.stderr || "Project Signal source updated.",
+      installResult.stdout || installResult.stderr || "Project Signal dependencies installed.",
+      "Project Signal service restart requested.",
+    ].join("\\n"),
+  };
+}
+
 async function deployHosting() {
   if (!fs.existsSync(CREDENTIALS)) {
     throw new Error("Firebase service account credentials are missing on Berry.");
@@ -173,7 +215,7 @@ async function main() {
   const action = process.argv[2];
 
   if (!ALLOWED_ACTIONS.has(action)) {
-    console.error("Usage: node scripts/adminDeploy.js <pull|hosting|restart|all>");
+    console.error("Usage: node scripts/adminDeploy.js <pull|hosting|restart|all> (all also deploys Project Signal)");
     process.exitCode = 2;
     return;
   }
@@ -200,7 +242,13 @@ async function main() {
         const install = await installDependencies();
         results.push({
           action: "dependencies",
-          output: install.stdout || install.stderr || "Dependencies installed.",
+          output: install.stdout || install.stderr || "Tarvis dependencies installed.",
+        });
+        const signal = await deployProjectSignal();
+        results.push({
+          action: "project-signal",
+          build: signal.build,
+          output: signal.output,
         });
       }
     }

@@ -17,3 +17,8 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm test
+
+      - name: Check deployment scripts
+        run: |
+          node --check scripts/adminDeploy.js
+          bash -n scripts/installAdminDeploy.sh
