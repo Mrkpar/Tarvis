@@ -75,7 +75,7 @@ PrivateTmp=true
 EOF
 
 cat > /etc/sudoers.d/tarvis-deploy <<EOF
-$TARVIS_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start tarvis-deploy-pull.service, /usr/bin/systemctl start tarvis-deploy-hosting.service, /usr/bin/systemctl start tarvis-deploy-restart.service, /usr/bin/systemctl start tarvis-deploy-all.service, /usr/bin/systemctl restart tarvis --no-block
+$TARVIS_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start tarvis-deploy-pull.service, /usr/bin/systemctl start tarvis-deploy-hosting.service, /usr/bin/systemctl start tarvis-deploy-restart.service, /usr/bin/systemctl start tarvis-deploy-all.service, /usr/bin/systemctl restart tarvis --no-block, /usr/bin/systemctl restart project-signal --no-block
 EOF
 
 chmod 0440 /etc/sudoers.d/tarvis-deploy
