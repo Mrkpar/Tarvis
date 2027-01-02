@@ -25,7 +25,7 @@ function writeStatus(data) {
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     execFile(command, args, {
-      cwd: ROOT,
+      cwd: options.cwd || ROOT,
       env: {
         ...process.env,
         ...options.env,
