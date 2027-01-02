@@ -1823,7 +1823,7 @@ function renderDeploymentStatus(data) {
   if (deploymentOutput) {
     if (Array.isArray(data?.results)) {
       deploymentOutput.textContent = data.results
-        .map(item => "[" + String(item.action || "").toUpperCase() + "]\\n" + String(item.output || ""))
+        .map(item => "[" + String(item.action || "").toUpperCase() + "]" + (item.build ? " · build " + String(item.build) : "") + "\\n" + String(item.output || ""))
         .join("\\n\\n");
     } else if (data?.error) {
       deploymentOutput.textContent = String(data.error);
