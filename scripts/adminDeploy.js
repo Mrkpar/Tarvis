@@ -145,6 +145,23 @@ function assertSignalWorkingTreeClean() {
   }
 }
 
+async function waitForProjectSignalHealth(timeoutMs = 60000) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = "Health endpoint did not respond.";
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch("http://127.0.0.1:4200/api/health", { signal: AbortSignal.timeout(3000) });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload.status === "ok" && payload.name === "Project Signal") return payload;
+      lastError = "Unexpected health response (HTTP " + response.status + ").";
+    } catch (error) {
+      lastError = error.message;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  throw new Error("Project Signal did not become healthy after restart: " + lastError);
+}
+
 async function deployProjectSignal() {
   assertSignalWorkingTreeClean();
   const pullResult = await run("git", ["pull", "--ff-only", "origin", SIGNAL_BRANCH], {
@@ -160,6 +177,7 @@ async function deployProjectSignal() {
     cwd: SIGNAL_ROOT,
     timeout: 30 * 1000,
   });
+  await waitForProjectSignalHealth();
   recordComponentDeployment("signal", build.stdout || "unknown");
   return {
     build: build.stdout || "unknown",
@@ -167,7 +185,7 @@ async function deployProjectSignal() {
       pullResult.stdout || pullResult.stderr || "Project Signal source updated.",
       installResult.stdout || installResult.stderr || "Project Signal dependencies installed.",
       "Project Signal service restart requested.",
-    ].join("\\n"),
+    ].join("\n"),
   };
 }
 
