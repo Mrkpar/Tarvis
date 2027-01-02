@@ -151,7 +151,7 @@ async function deployProjectSignal() {
     cwd: SIGNAL_ROOT,
     timeout: 5 * 60 * 1000,
   });
-  const installResult = await run("npm", ["install", "--omit=dev"], {
+  const installResult = await run("npm", ["install", "--omit=dev", "--no-package-lock"], {
     cwd: SIGNAL_ROOT,
     timeout: 10 * 60 * 1000,
   });
